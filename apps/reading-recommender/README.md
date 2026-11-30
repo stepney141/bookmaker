@@ -35,6 +35,7 @@ PORT=4174 pnpm --filter @bookmaker/reading-recommender run start
 ```
 
 開発時は Vite が `http://localhost:5173/` を配信し、API は `http://127.0.0.1:4175/api/*` で動く。開発用 API のポートは本番の `4174` と分けているため、常駐中の compose service と同時に起動できる。本番時は Fastify が `dist/client` を静的配信し、同じ origin で `/api/*` を提供する。
+API は CORS ヘッダーを返さないため、ブラウザ上の別 origin のページは応答を読めず、DELETE や JSON body の POST・PATCH は preflight で拒否される。開発時も Vite の `/api` proxy を経由して同じ origin で呼び出す。
 
 ```text
 開発: http://localhost:5173/

@@ -1,4 +1,3 @@
-import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { z } from "zod";
 
@@ -56,7 +55,6 @@ const searchQuerySchema = z.object({
 
 export async function createApiServer(service: ReadingRecommenderService): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
-  await app.register(cors, { origin: true });
 
   app.get("/api/health", () => ({ ok: true }));
 
