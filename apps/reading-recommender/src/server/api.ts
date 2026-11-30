@@ -103,7 +103,24 @@ export async function createApiServer(service: ReadingRecommenderService): Promi
 
   app.get("/api/books/diagnostics/row-order", () => service.diagnostics());
 
+  app.get("/api/learning-paths", () => service.listLearningPaths());
   app.get("/api/learning-paths/planners", () => service.listLearningPathPlanners());
+  app.get<{ Params: { readonly id: string } }>("/api/learning-paths/:id", (request, reply) => {
+    const learningPath = service.getLearningPath(request.params.id);
+
+    if (!learningPath) {
+      return reply.code(404).send({ error: "learning_path_not_found" });
+    }
+
+    return learningPath;
+  });
+  app.delete<{ Params: { readonly id: string } }>("/api/learning-paths/:id", (request, reply) => {
+    if (!service.deleteLearningPath(request.params.id)) {
+      return reply.code(404).send({ error: "learning_path_not_found" });
+    }
+
+    return reply.code(204).send();
+  });
   app.post("/api/learning-paths", async (request, reply) => {
     const parsed = learningPathSchema.safeParse(request.body);
 

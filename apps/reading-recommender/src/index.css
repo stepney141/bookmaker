@@ -581,7 +581,8 @@ nav {
 /* Search results & diagnostics keep boxed cards in the new palette */
 .book-dialog,
 .result-row,
-.diagnostic {
+.diagnostic,
+.learning-path-history__item {
   padding: 16px;
   background: var(--card);
   border: 1px solid var(--card-edge);
@@ -591,6 +592,12 @@ nav {
 .result-list {
   display: grid;
   gap: 10px;
+}
+
+.learning-path-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .result-row {
@@ -611,6 +618,7 @@ nav {
 }
 
 .result-row h3,
+.learning-path-history__item h3,
 .result-row h4 {
   margin: 0;
   font-family: var(--font-display);
@@ -619,7 +627,8 @@ nav {
 }
 
 .result-row p,
-.diagnostic p {
+.diagnostic p,
+.learning-path-history__item p {
   margin: 0.25rem 0 0;
   font-size: 0.86rem;
   color: var(--ink-soft);

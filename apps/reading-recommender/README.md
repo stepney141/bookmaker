@@ -108,7 +108,10 @@ docker compose up -d reading-recommender
 | `POST /api/recommendations/promote` | 副推薦または任意の現行書籍を主推薦に昇格する |
 | `GET /api/search?q=...` | 書籍を検索する |
 | `GET /api/learning-paths/planners` | 有効な学習ルートの生成元を `id`、`label`、`modelId` の一覧で返す |
-| `POST /api/learning-paths` | 学習目的と生成元を受け取り、学習ルートを返す |
+| `GET /api/learning-paths` | 保存済みの学習ルートを新しい順に、`id`、`topic`、`createdAt`、`planner` の一覧で返す |
+| `POST /api/learning-paths` | 学習目的と生成元を受け取り、学習ルートを作成・保存して返す |
+| `GET /api/learning-paths/:id` | 保存済みの学習ルートを返す |
+| `DELETE /api/learning-paths/:id` | 保存済みの学習ルートを削除する |
 | `GET /api/books/diagnostics/row-order` | `wish` と `stacked` の rowid 診断を返す |
 | `GET /api/settings` | 設定を返す |
 | `PATCH /api/settings` | 設定を更新する |
@@ -131,6 +134,7 @@ docker compose up -d reading-recommender
 `topic` は前後の空白を除いて 1〜200 文字、`planner` は `anthropic` または `openai` を指定する。
 入力が不正な場合は `400 invalid_request`、生成元が無効な場合は `409 planner_unavailable`、候補がない場合は `409 no_candidates`、生成に失敗した場合は `502 planner_failed` を返す。
 エラー本文は `{ "error": "<code>" }` の形式である。
+応答の学習ルートには、固有の `id`（UUID）と作成日時 `createdAt`（ISO 8601 UTC）が含まれる。
 
 ```json
 {
@@ -139,11 +143,17 @@ docker compose up -d reading-recommender
 }
 ```
 
+`GET /api/learning-paths/:id` は保存済みの学習ルートを同じ形式で返し、該当がなければ `404 learning_path_not_found` を返す。
+`DELETE /api/learning-paths/:id` は削除に成功すると本文なしの `204` を返し、該当がなければ `404 learning_path_not_found` を返す。
+
 ## 学習ルート
 
 「学習ルート」画面で学びたいテーマを入力すると、読みたい本と積読本を段階ごとに並べ、到達目標と各本の選定理由を表示する。
 本の行から所蔵情報と詳細を確認でき、リスト内で補えない段階や分野は不足として示す。
-生成結果は保存しないため、画面を離れると再生成が必要になる。
+作成した学習ルートは app DB に保存され、`/learning-path/<id>` の URL で後から開ける。
+保存するのは作成時点の内容なので、所蔵状況やリストの所属は作成時のまま表示される。
+「学習ルート」画面の下部には、過去に作成した学習ルートが新しい順に並ぶ。テーマを選ぶと内容を開け、「削除」で確認のうえ削除できる。削除は取り消せない。
+API に認証はないため、URL を知っていてサーバーに到達できる人は誰でも保存済みの学習ルートを閲覧・削除できる。
 
 生成元には Claude と OpenAI を使える。
 Claude は `ANTHROPIC_API_KEY`、OpenAI は `OPENAI_API_KEY` と `OPENAI_LEARNING_PATH_MODEL` の両方を設定すると有効になる。
@@ -188,8 +198,9 @@ app DB は初回起動時に migration を実行する。現在の主な table �
 | `recommendation_event` | ランダム選択、promote、読了判定などの event |
 | `push_target` | 後続段階の push 通知登録先 |
 | `app_setting` | 推薦時刻、件数、rowid 解釈などの設定 |
+| `learning_path` | 作成した学習ルートの内容と作成日時 |
 
-`data/reading-recommender.sqlite` は派生状態なので git 管理しない。削除すると推薦履歴と設定は失われるが、`data/books.sqlite` から再同期して最低限の推薦状態は再生成できる。
+`data/reading-recommender.sqlite` は派生状態なので git 管理しない。削除すると推薦履歴、設定、保存した学習ルートは失われるが、`data/books.sqlite` から再同期して最低限の推薦状態は再生成できる。
 
 ## 自動推薦
 

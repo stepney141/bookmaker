@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { getCurrentSnapshots, getSettings } from "./db/appDb";
+import { getCurrentSnapshots, getSettings, openAppDb } from "./db/appDb";
 import { syncSourceBooks } from "./db/sync";
 import { ensureBookEmbeddings } from "./embedding/repository";
 import { runRecommendation } from "./recommendation/engine";
@@ -15,6 +15,7 @@ import { createSourceDb, deleteBook, insertBook, updateBookTitle } from "./testi
 
 import type { EmbeddingProvider } from "./embedding/types";
 import type { LearningPathPlanner, LearningPathPlanResult } from "./learningPath/types";
+import type { LearningPathResult } from "./service";
 import type { SourceBook } from "../types/api";
 
 function temporarySourceDbPath(): string {
@@ -129,6 +130,69 @@ describe("reading recommender service", () => {
         planner: { id: "anthropic", label: "Claude", modelId: "actual-model" }
       }
     });
+  });
+
+  it("preserves distinct paths across a file DB reopen and source book changes without planners", async () => {
+    const sourceDbPath = temporarySourceDbPath();
+    createSourceDb(sourceDbPath, {
+      wish: [],
+      stacked: [
+        { bookmeter_url: "updated", book_title: "圏論入門" },
+        { bookmeter_url: "deleted", book_title: "確率論講義" }
+      ]
+    });
+    const appDbPath = join(dirname(sourceDbPath), "app.sqlite");
+    const writer = createReadingRecommenderService({
+      appDb: openAppDb(appDbPath),
+      booksDbPath: sourceDbPath,
+      learningPathPlanners: [mockLearningPathPlanner()]
+    });
+    let first: LearningPathResult;
+    let second: LearningPathResult;
+    try {
+      first = await writer.createLearningPath("圏論", "anthropic");
+      second = await writer.createLearningPath("確率論", "anthropic");
+    } finally {
+      writer.close();
+    }
+    assert(first.status === "created");
+    assert(second.status === "created");
+    expect(first.learningPath.id).not.toBe(second.learningPath.id);
+    expect(first.learningPath.stages[0]?.books[0]?.title).toBe("圏論入門");
+    expect(second.learningPath.stages[0]?.books[0]?.title).toBe("確率論講義");
+
+    updateBookTitle(sourceDbPath, "stacked", "updated", "圏論入門の改訂版");
+    deleteBook(sourceDbPath, "stacked", "deleted");
+    const reader = createReadingRecommenderService({ appDb: openAppDb(appDbPath), booksDbPath: sourceDbPath });
+    onTestFinished(() => reader.close());
+    expect((await reader.runIfSourceChanged()).changed).toBe(true);
+
+    expect(reader.getLearningPath(first.learningPath.id)).toStrictEqual(first.learningPath);
+    expect(reader.getLearningPath(second.learningPath.id)).toStrictEqual(second.learningPath);
+  });
+
+  it("orders saved learning paths by creation time, breaking ties by later insertion", async () => {
+    const sourceBook = stackedBook({ bookmeterUrl: "category", title: "圏論入門", remoteRank: 1 });
+    const { service } = learningPathFixture([sourceBook]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const newer = "2025-01-02T00:00:00.000Z";
+    const older = "2025-01-01T00:00:00.000Z";
+    vi.setSystemTime(new Date(newer));
+    const first = await service.createLearningPath("圏論", "anthropic");
+    const second = await service.createLearningPath("圏論", "anthropic");
+    vi.setSystemTime(new Date(older));
+    const third = await service.createLearningPath("圏論", "anthropic");
+
+    assert(first.status === "created" && second.status === "created" && third.status === "created");
+    expect(service.listLearningPaths().map(({ id, createdAt }) => ({ id, createdAt }))).toStrictEqual([
+      { id: second.learningPath.id, createdAt: newer },
+      { id: first.learningPath.id, createdAt: newer },
+      { id: third.learningPath.id, createdAt: older }
+    ]);
   });
 
   it("reports an unavailable planner without invoking a configured planner", async () => {

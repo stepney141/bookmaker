@@ -1,12 +1,12 @@
-import type { LearningPathCandidate, PlannerOutput } from "./types";
-import type { LearningPath, LearningPathPlannerInfo } from "../../types/api";
+import type { LearningPathCandidate, LearningPathContent, PlannerOutput } from "./types";
+import type { LearningPathPlannerInfo } from "../../types/api";
 
 export function normalizeLearningPath(input: {
   readonly topic: string;
   readonly planner: LearningPathPlannerInfo;
   readonly candidates: readonly LearningPathCandidate[];
   readonly output: PlannerOutput;
-}): LearningPath {
+}): LearningPathContent {
   const booksById = new Map(input.candidates.map(({ id, book }) => [id, book]));
   const seen = new Set<string>();
   const stages = input.output.stages
@@ -20,7 +20,14 @@ export function normalizeLearningPath(input: {
         }
 
         seen.add(book.bookmeterUrl);
-        return [{ ...book, reason }];
+        const {
+          contentHash: _contentHash,
+          firstSeenAt: _firstSeenAt,
+          lastSeenAt: _lastSeenAt,
+          lastScanRunId: _lastScanRunId,
+          ...sourceBook
+        } = book;
+        return [{ ...sourceBook, reason }];
       })
     }))
     .filter((stage) => stage.books.length > 0);

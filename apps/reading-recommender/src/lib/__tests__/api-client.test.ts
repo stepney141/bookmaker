@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiRequestError, requestJson } from "@/lib/api-client";
+import { ApiRequestError, requestJson, requestNoContent } from "@/lib/api-client";
 import { getHeaders, stubFetch } from "@/testing/fetch-mock";
 
-describe("JSON API client", () => {
+describe("API client", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -47,33 +47,58 @@ describe("JSON API client", () => {
     expect(headers.get("Authorization")).toBe("Bearer caller-token");
   });
 
-  it("rejects with the response status and error code", async () => {
+  it("resolves without a value for a 204 response", async () => {
     const fetchMock = stubFetch();
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ error: "no_random_candidate" }), {
-        status: 409,
-        headers: { "Content-Type": "application/json" }
-      })
-    );
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    const request = requestJson<null>("/api/example");
-
-    await expect(request).rejects.toBeInstanceOf(ApiRequestError);
-    await expect(request).rejects.toMatchObject({ status: 409, code: "no_random_candidate" });
+    await expect(requestNoContent("/api/example", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
-  it("rejects responses without an error code with a different error type", async () => {
-    const fetchMock = stubFetch();
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ message: "Unavailable" }), {
-        status: 502,
-        headers: { "Content-Type": "application/json" }
-      })
-    );
+  it("rejects a successful response other than 204 when no content is expected", async () => {
+    stubFetch();
 
-    const request = requestJson<null>("/api/example");
+    await expect(requestNoContent("/api/example", { method: "DELETE" })).rejects.toBeInstanceOf(Error);
+  });
 
-    await expect(request).rejects.toBeInstanceOf(Error);
-    await expect(request).rejects.not.toBeInstanceOf(ApiRequestError);
+  describe.each([
+    { name: "requestJson", request: requestJson<null> },
+    { name: "requestNoContent", request: requestNoContent }
+  ])("$name errors", ({ request }) => {
+    it("rejects with the response status and error code", async () => {
+      const fetchMock = stubFetch();
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "learning_path_not_found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" }
+        })
+      );
+
+      const result = request("/api/example");
+
+      await expect(result).rejects.toBeInstanceOf(ApiRequestError);
+      await expect(result).rejects.toMatchObject({ status: 404, code: "learning_path_not_found" });
+    });
+
+    it("rejects responses without an error code with a different error type", async () => {
+      const fetchMock = stubFetch();
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Unavailable" }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" }
+        })
+      );
+
+      const result = request("/api/example");
+
+      await expect(result).rejects.toBeInstanceOf(Error);
+      await expect(result).rejects.not.toBeInstanceOf(ApiRequestError);
+    });
+
+    it("preserves the JSON parsing error for a non-JSON error response", async () => {
+      const fetchMock = stubFetch();
+      fetchMock.mockResolvedValueOnce(new Response("Unavailable", { status: 502 }));
+
+      await expect(request("/api/example")).rejects.toBeInstanceOf(SyntaxError);
+    });
   });
 });

@@ -96,5 +96,10 @@ export const APP_DB_MIGRATIONS: readonly string[] = [
     key TEXT PRIMARY KEY,
     value_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
+  );`,
+  `CREATE TABLE IF NOT EXISTS learning_path (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    learning_path_json TEXT NOT NULL
   );`
 ];

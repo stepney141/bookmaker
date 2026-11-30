@@ -12,19 +12,19 @@ import { createSourceDb } from "./testing/sourceDb";
 
 import type { LearningPathPlanner } from "./learningPath/types";
 import type { SourceBookLists } from "./testing/sourceDb";
-import type { CurrentRecommendation, LearningPathPlannerInfo, SearchResult } from "../types/api";
+import type { CurrentRecommendation, LearningPath, LearningPathPlannerInfo, SearchResult } from "../types/api";
 import type { FastifyInstance } from "fastify";
 
-async function createTestApi(input: {
-  readonly books: SourceBookLists;
-  readonly planners?: readonly LearningPathPlanner[];
-}): Promise<FastifyInstance> {
+async function createTestApi(
+  input: { readonly books: SourceBookLists; readonly planners?: readonly LearningPathPlanner[] },
+  appDb = openTestAppDb()
+): Promise<FastifyInstance> {
   const directory = mkdtempSync(join(tmpdir(), "reading-api-test-"));
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   const booksDbPath = join(directory, "books.sqlite");
   createSourceDb(booksDbPath, input.books);
   const service = createReadingRecommenderService({
-    appDb: openTestAppDb(),
+    appDb,
     booksDbPath,
     learningPathPlanners: input.planners
   });
@@ -248,6 +248,20 @@ describe("recommendation API", () => {
 });
 
 describe("learning path API", () => {
+  async function createPath(
+    app: FastifyInstance,
+    topic: string,
+    planner: LearningPathPlannerInfo["id"] = "anthropic"
+  ): Promise<LearningPath> {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/learning-paths",
+      payload: { topic, planner }
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json<LearningPath>();
+  }
+
   it("lists planner metadata in configured order", async () => {
     const app = await createTestApi({
       books: studyBooks,
@@ -260,7 +274,7 @@ describe("learning path API", () => {
     expect(response.json()).toEqual([openaiInfo, anthropicInfo]);
   });
 
-  it("returns the generated path with book reasons and the actual response model", async () => {
+  it("creates a path with a UUID and UTC timestamp and retrieves it unchanged by ID", async () => {
     const app = await createTestApi({ books: studyBooks, planners: [createPlanner(anthropicInfo)] });
 
     const response = await app.inject({
@@ -270,7 +284,10 @@ describe("learning path API", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({
+    const created = response.json<LearningPath>();
+    expect(created).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu),
+      createdAt: expect.any(String),
       topic: "圏論",
       overview: "入門書から定義を学びます。",
       stages: [
@@ -298,6 +315,91 @@ describe("learning path API", () => {
       gaps: ["発展的な内容を扱う本がありません。"],
       planner: { id: "anthropic", label: "Claude", modelId: "actual-response-model" }
     });
+    expect(new Date(created.createdAt).toISOString()).toBe(created.createdAt);
+
+    const retrieved = await app.inject({ method: "GET", url: `/api/learning-paths/${created.id}` });
+
+    expect(retrieved.statusCode).toBe(200);
+    expect(retrieved.json()).toStrictEqual(created);
+  });
+
+  it.each(["00000000-0000-4000-8000-000000000000", "not-a-uuid"])("returns 404 for an unknown ID: %s", async (id) => {
+    const app = await createTestApi({ books: studyBooks });
+
+    const response = await app.inject({ method: "GET", url: `/api/learning-paths/${id}` });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: "learning_path_not_found" });
+  });
+
+  it("returns an empty list when no learning paths are saved", async () => {
+    const app = await createTestApi({ books: studyBooks });
+
+    const response = await app.inject({ method: "GET", url: "/api/learning-paths" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual([]);
+  });
+
+  it("lists only learning path summaries, newest first", async () => {
+    const app = await createTestApi({
+      books: studyBooks,
+      planners: [createPlanner(anthropicInfo), createPlanner(openaiInfo)]
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    vi.setSystemTime(new Date("2025-01-01T00:00:00.000Z"));
+    const first = await createPath(app, "圏論");
+    vi.setSystemTime(new Date("2025-01-02T00:00:00.000Z"));
+    const second = await createPath(app, "圏論入門", "openai");
+    vi.setSystemTime(new Date("2025-01-03T00:00:00.000Z"));
+    const third = await createPath(app, "入門");
+
+    const response = await app.inject({ method: "GET", url: "/api/learning-paths" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual(
+      [third, second, first].map(({ id, topic, createdAt, planner }) => ({ id, topic, createdAt, planner }))
+    );
+  });
+
+  it("deletes only the requested learning path and returns an empty 204", async () => {
+    const app = await createTestApi({ books: studyBooks, planners: [createPlanner(anthropicInfo)] });
+    const removed = await createPath(app, "圏論");
+    const remaining = await createPath(app, "圏論入門");
+    const url = `/api/learning-paths/${removed.id}`;
+
+    const deleted = await app.inject({ method: "DELETE", url });
+    expect(deleted.statusCode).toBe(204);
+    expect(deleted.body).toBe("");
+
+    const retrieved = await app.inject({ method: "GET", url });
+    expect(retrieved.statusCode).toBe(404);
+    expect(retrieved.json()).toStrictEqual({ error: "learning_path_not_found" });
+
+    const listed = await app.inject({ method: "GET", url: "/api/learning-paths" });
+    expect(listed.statusCode).toBe(200);
+    const { id, topic, createdAt, planner } = remaining;
+    expect(listed.json()).toStrictEqual([{ id, topic, createdAt, planner }]);
+
+    const deletedAgain = await app.inject({ method: "DELETE", url });
+    expect(deletedAgain.statusCode).toBe(404);
+    expect(deletedAgain.json()).toStrictEqual({ error: "learning_path_not_found" });
+  });
+
+  it("returns 404 when deleting an unknown learning path", async () => {
+    const app = await createTestApi({ books: studyBooks });
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/api/learning-paths/00000000-0000-4000-8000-000000000000"
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toStrictEqual({ error: "learning_path_not_found" });
   });
 
   it.each([
@@ -386,5 +488,33 @@ describe("learning path API", () => {
     expect(response.statusCode).toBe(502);
     expect(response.json()).toEqual({ error: "planner_failed" });
     expect(logError.mock.calls.flat()).toContainEqual(expect.objectContaining({ err: cause }));
+  });
+
+  it("returns 500 when saving a successfully planned path fails", async () => {
+    const appDb = openTestAppDb();
+    const planner = createPlanner(anthropicInfo);
+    const app = await createTestApi(
+      {
+        books: studyBooks,
+        planners: [
+          {
+            ...planner,
+            plan(request) {
+              appDb.db.pragma("query_only = ON");
+              return planner.plan(request);
+            }
+          }
+        ]
+      },
+      appDb
+    );
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/learning-paths",
+      payload: { topic: "圏論", planner: "anthropic" }
+    });
+
+    expect(response.statusCode).toBe(500);
   });
 });

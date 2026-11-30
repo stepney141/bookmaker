@@ -6,6 +6,7 @@ import { ensureBookEmbeddings } from "./embedding/repository";
 import { createSemanticScores, embedQuery } from "./embedding/search";
 import { mergeLearningPathCandidates } from "./learningPath/candidates";
 import { normalizeLearningPath } from "./learningPath/normalize";
+import { deleteLearningPath, findLearningPath, listLearningPaths, saveLearningPath } from "./learningPath/store";
 import { promoteRecommendation, randomizeRecommendation, runRecommendation } from "./recommendation/engine";
 import { findRelatedBooks } from "./recommendation/relatedBooks";
 import {
@@ -17,13 +18,14 @@ import { searchBooks } from "./retrieval/search";
 
 import type { AppDb } from "./db/appDb";
 import type { EmbeddingProvider } from "./embedding/types";
-import type { LearningPathCandidate, LearningPathPlanner } from "./learningPath/types";
+import type { LearningPathCandidate, LearningPathContent, LearningPathPlanner } from "./learningPath/types";
 import type {
   AppSettings,
   CurrentRecommendation,
   LearningPath,
   LearningPathPlannerId,
   LearningPathPlannerInfo,
+  LearningPathSummary,
   RecommendationReason,
   RowOrderDiagnostics,
   SearchFilters,
@@ -59,6 +61,9 @@ export type ReadingRecommenderService = {
   readonly search: (query: string, limit?: number, filters?: SearchFilters) => Promise<readonly SearchResult[]>;
   readonly listLearningPathPlanners: () => readonly LearningPathPlannerInfo[];
   readonly createLearningPath: (topic: string, plannerId: LearningPathPlannerId) => Promise<LearningPathResult>;
+  readonly getLearningPath: (id: string) => LearningPath | null;
+  readonly listLearningPaths: () => readonly LearningPathSummary[];
+  readonly deleteLearningPath: (id: string) => boolean;
   readonly diagnostics: () => readonly RowOrderDiagnostics[];
   readonly getSettings: () => AppSettings;
   readonly getLatestScheduledFor: () => string | null;
@@ -335,20 +340,32 @@ export function createReadingRecommenderService(input: {
       }
 
       // The captured candidates remain stable while other queued work proceeds.
+      let content: LearningPathContent;
       try {
         const { output, modelId } = await planner.plan({ topic, candidates });
-        return {
-          status: "created",
-          learningPath: normalizeLearningPath({
-            topic,
-            planner: { id: planner.id, label: planner.label, modelId },
-            candidates,
-            output
-          })
-        };
+        content = normalizeLearningPath({
+          topic,
+          planner: { id: planner.id, label: planner.label, modelId },
+          candidates,
+          output
+        });
       } catch (cause) {
         return { status: "planner_failed", cause };
       }
+
+      return { status: "created", learningPath: saveLearningPath(input.appDb.db, content) };
+    },
+
+    getLearningPath(id) {
+      return findLearningPath(input.appDb.db, id);
+    },
+
+    listLearningPaths() {
+      return listLearningPaths(input.appDb.db);
+    },
+
+    deleteLearningPath(id) {
+      return deleteLearningPath(input.appDb.db, id);
     },
 
     diagnostics() {

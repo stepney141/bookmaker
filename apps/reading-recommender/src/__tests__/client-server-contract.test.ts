@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createLearningPath } from "@/features/learning-path/api/create-learning-path";
+import { deleteLearningPath } from "@/features/learning-path/api/delete-learning-path";
+import { fetchLearningPath } from "@/features/learning-path/api/fetch-learning-path";
 import { fetchLearningPathPlanners } from "@/features/learning-path/api/fetch-learning-path-planners";
+import { fetchLearningPaths } from "@/features/learning-path/api/fetch-learning-paths";
 import { promoteRecommendation } from "@/features/recommendations/api/promote-recommendation";
 import { randomizeRecommendation } from "@/features/recommendations/api/randomize-recommendation";
 import { runRecommendation } from "@/features/recommendations/api/run-recommendation";
@@ -31,7 +34,8 @@ function routeFetchToApp(app: FastifyInstance): void {
       payload: request.body === null ? undefined : await request.text()
     });
 
-    return new Response(response.body, { status: response.statusCode });
+    const body = [204, 205, 304].includes(response.statusCode) ? null : response.body;
+    return new Response(body, { status: response.statusCode });
   });
 }
 
@@ -201,7 +205,7 @@ describe("client and server API contracts", () => {
     ]);
   });
 
-  it("creates a learning path with the requested topic and planner", async () => {
+  it("creates, retrieves, lists, and deletes a learning path", async () => {
     const planner: LearningPathPlanner = {
       id: "openai",
       label: "OpenAI",
@@ -230,7 +234,9 @@ describe("client and server API contracts", () => {
       [planner]
     );
 
-    await expect(createLearningPath("Topology", "openai")).resolves.toMatchObject({
+    const created = await createLearningPath("Topology", "openai");
+
+    expect(created).toMatchObject({
       topic: "Topology",
       overview: "Study Topology from the foundations.",
       planner: { id: "openai", label: "OpenAI", modelId: "returned-model" },
@@ -249,6 +255,30 @@ describe("client and server API contracts", () => {
       ],
       gaps: ["Advanced examples are not in the collection."]
     });
+    await expect(fetchLearningPath(created.id)).resolves.toEqual(created);
+    await expect(fetchLearningPaths()).resolves.toEqual([
+      {
+        id: created.id,
+        topic: "Topology",
+        createdAt: created.createdAt,
+        planner: { id: "openai", label: "OpenAI", modelId: "returned-model" }
+      }
+    ]);
+
+    await expect(deleteLearningPath(created.id)).resolves.toBeUndefined();
+    await expect(fetchLearningPaths()).resolves.toEqual([]);
+    const removed = fetchLearningPath(created.id);
+    await expect(removed).rejects.toBeInstanceOf(ApiRequestError);
+    await expect(removed).rejects.toMatchObject({ status: 404, code: "learning_path_not_found" });
+  });
+
+  it("exposes an unknown learning path as an API request error", async () => {
+    await connectClient({ stacked: [], wish: [] }, []);
+
+    const result = fetchLearningPath("1d697b7f-eacb-4432-8c7e-763b87fe7918");
+
+    await expect(result).rejects.toBeInstanceOf(ApiRequestError);
+    await expect(result).rejects.toMatchObject({ status: 404, code: "learning_path_not_found" });
   });
 
   it("exposes a random-selection conflict as an API request error", async () => {

@@ -1,7 +1,9 @@
 import type { PlannerOutput } from "./schema";
-import type { BookSnapshot, LearningPathPlannerInfo } from "../../types/api";
+import type { BookSnapshot, LearningPath, LearningPathPlannerInfo } from "../../types/api";
 
 export type { PlannerOutput } from "./schema";
+
+export type LearningPathContent = Omit<LearningPath, "id" | "createdAt">;
 
 export type LearningPathCandidate = {
   readonly id: string;

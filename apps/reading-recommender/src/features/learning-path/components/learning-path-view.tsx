@@ -1,25 +1,28 @@
-import { useEffect, useState } from "react";
-
-import { BookDetailDialog } from "@/components/book-detail-dialog";
-import { OpacLinks } from "@/components/opac-links";
-import { libraryLabel, listLabel } from "@/utils/book-labels";
-import { isActivationKey } from "@/utils/is-activation-key";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { createLearningPath } from "../api/create-learning-path";
 import { fetchLearningPathPlanners } from "../api/fetch-learning-path-planners";
 import { learningPathErrorMessage } from "../utils/learning-path-error-message";
 
-import type { LearningPath, LearningPathBook, LearningPathPlannerId, LearningPathPlannerInfo } from "@/types/api";
+import type { LearningPathPlannerId, LearningPathPlannerInfo } from "@/types/api";
 import type { JSX } from "react";
 
 export function LearningPathView(): JSX.Element {
+  const navigate = useNavigate();
+  const mounted = useRef(false);
   const [topic, setTopic] = useState("");
   const [planners, setPlanners] = useState<readonly LearningPathPlannerInfo[] | null>(null);
   const [plannerId, setPlannerId] = useState<LearningPathPlannerId | null>(null);
-  const [learningPath, setLearningPath] = useState<LearningPath | null>(null);
-  const [selectedBook, setSelectedBook] = useState<LearningPathBook | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     void fetchLearningPathPlanners()
@@ -43,15 +46,20 @@ export function LearningPathView(): JSX.Element {
     }
 
     setError(null);
-    setLearningPath(null);
-    setSelectedBook(null);
     setPending(true);
     try {
-      setLearningPath(await createLearningPath(trimmedTopic, plannerId));
+      const { id } = await createLearningPath(trimmedTopic, plannerId);
+      if (mounted.current) {
+        void navigate(`/learning-path/${id}`);
+      }
     } catch (cause) {
-      setError(learningPathErrorMessage(cause));
+      if (mounted.current) {
+        setError(learningPathErrorMessage(cause));
+      }
     } finally {
-      setPending(false);
+      if (mounted.current) {
+        setPending(false);
+      }
     }
   }
 
@@ -117,69 +125,6 @@ export function LearningPathView(): JSX.Element {
         <p className="status status--error" role="alert">
           {error}
         </p>
-      ) : null}
-      {learningPath ? (
-        <div className="view">
-          <p className="book-panel__desc">{learningPath.overview}</p>
-          {learningPath.stages.map((stage, stageIndex) => (
-            <section key={stageIndex} className="view">
-              <h3>
-                {stageIndex + 1}. {stage.title}
-              </h3>
-              <p className="status">{stage.goal}</p>
-              <div className="result-list">
-                {stage.books.map((book, bookIndex) => (
-                  <article
-                    key={book.bookmeterUrl}
-                    className="result-row"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedBook(book)}
-                    onKeyDown={(event) => {
-                      if (event.target === event.currentTarget && isActivationKey(event)) {
-                        event.preventDefault();
-                        setSelectedBook(book);
-                      }
-                    }}
-                  >
-                    <span>{bookIndex + 1}</span>
-                    <div>
-                      <h4>{book.title}</h4>
-                      <p>
-                        {book.author} / {listLabel(book)} / {libraryLabel(book)}
-                      </p>
-                      <p className="learning-path-reason">{book.reason}</p>
-                    </div>
-                    <div className="result-row__actions">
-                      <OpacLinks book={book} stopPropagation />
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          ))}
-          {learningPath.gaps.length > 0 ? (
-            <section className="view">
-              <h3>リストで不足している内容</h3>
-              {learningPath.gaps.map((gap, index) => (
-                <p key={index} className="book-panel__desc">
-                  {gap}
-                </p>
-              ))}
-            </section>
-          ) : null}
-          <p className="status">
-            {learningPath.planner.label}（{learningPath.planner.modelId}）が作成しました。
-          </p>
-        </div>
-      ) : null}
-      {selectedBook ? (
-        <BookDetailDialog
-          book={selectedBook}
-          reasons={[selectedBook.reason]}
-          titleId="learning-path-book-title"
-          onClose={() => setSelectedBook(null)}
-        />
       ) : null}
     </section>
   );

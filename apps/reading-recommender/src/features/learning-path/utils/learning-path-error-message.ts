@@ -15,3 +15,23 @@ export function learningPathErrorMessage(error: unknown): string {
   }
   return "学習ルートの作成に失敗しました。少し時間をおいて再度お試しください。";
 }
+
+export function isLearningPathNotFound(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "learning_path_not_found";
+}
+
+export function learningPathLoadErrorMessage(error: unknown): string {
+  if (isLearningPathNotFound(error)) {
+    return "指定した学習ルートは見つかりません。";
+  }
+  return "学習ルートの読み込みに失敗しました。再読み込みしてください。";
+}
+
+export const learningPathHistoryLoadErrorMessage = "過去の学習ルートの読み込みに失敗しました。再読み込みしてください。";
+
+export function learningPathDeleteErrorMessage(error: unknown): string {
+  if (isLearningPathNotFound(error)) {
+    return "指定した学習ルートは既に削除されています。";
+  }
+  return "学習ルートの削除に失敗しました。少し時間をおいて再度お試しください。";
+}

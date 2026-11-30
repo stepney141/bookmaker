@@ -97,10 +97,19 @@ export type LearningPathStage = {
 };
 
 export type LearningPath = {
+  readonly id: string;
+  readonly createdAt: string;
   readonly topic: string;
   readonly overview: string;
   readonly stages: readonly LearningPathStage[];
   readonly gaps: readonly string[];
+  readonly planner: LearningPathPlannerInfo;
+};
+
+export type LearningPathSummary = {
+  readonly id: string;
+  readonly topic: string;
+  readonly createdAt: string;
   readonly planner: LearningPathPlannerInfo;
 };
 
