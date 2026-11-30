@@ -1,4 +1,5 @@
 bookmeter_url,isbn_or_asin,book_title,author,publisher,published_date,exist_in_sophia,exist_in_utokyo,sophia_opac,utokyo_opac,sophia_mathlib_opac
+https://bookmeter.com/books/23428713,4622095513,構造の世界 : なぜ物体は崩れ落ちないでいられるか,ジェームズ・E・ゴードン 石川廣三,みすず書房,,Yes,Yes,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BD19795178,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BD19795178,
 https://bookmeter.com/books/2336963,4385431728,戦前学生の食生活事情 : 「ホタルめし」「盛り切り飯」「ソーライ」…史料が語る戦前・戦中・戦後学生の食料事情。 172 (三省堂選書),"上村,行世,1918-",三省堂,199211,Yes,No,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BN08239580,,
 https://bookmeter.com/books/23712752,4297160854,AHC入門―見て、考えて、改善するAtCoder Heuristic Contest,青木栄太 AtCoder株式会社,技術評論社,,No,No,,,
 https://bookmeter.com/books/23653801,4065447224,基盤モデルのための強化学習 (KS情報科学専門書),和地瞭良,講談社,,No,No,,,
@@ -535,7 +536,7 @@ https://bookmeter.com/books/21875089,4867800252,ハートの図像学,須藤温�
 https://bookmeter.com/books/190111,4130629573,線形代数の世界 抽象数学の入り口 (大学数学の入門),斎藤毅／著,東京大学出版会,20071001,Yes,Yes,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BA83455475,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BA83455475,
 https://bookmeter.com/books/5562382,4621061623,対称性からの群論入門,"Armstrong,M.A.(MarkAnthony) 佐藤,信哉",丸善出版,201205,No,Yes,,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BB09647806,
 https://bookmeter.com/books/11603215,4320111664,共立講座数学の魅力. 11,"新井,仁之,1959- 小林,俊行,1962- 斎藤,毅,1961- 久保川,達也,1959-",共立出版,201704,Yes,Yes,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BB23387239,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BB23387239,https://mathlib-sophia.opac.jp/opac/Advanced_search/search?isbn=9784320111660&mtl1=1&mtl2=1&mtl3=1&mtl4=1&mtl5=1
-https://bookmeter.com/books/11166261,4774183857,Linuxエンジニア養成読本 IoTもクラウドも、システムの基礎と基盤はLinux!,養成読本編集部,,2016-09-25,No,No,,,
+https://bookmeter.com/books/11166261,4774183857,Linuxエンジニア養成読本 : IoTもクラウドも、システムの基礎と基盤はLinux! / Software Design plus. 10年先も役立つ力をつくる,,技術評論社,"Wed, 7 Sep 2016 23:23:14 +0900",No,No,,,
 https://bookmeter.com/books/12922441,4764905671,計算折り紙入門 = Introduction to Computational Origami : あたらしい計算幾何学の世界,"上原,隆平",近代科学社,201806,Yes,Yes,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BB26359193,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BB26359193,
 https://bookmeter.com/books/22212524,4336076456,物語要素事典,神山重彦,国書刊行会,,Yes,Yes,https://www.lib.sophia.ac.jp/opac/opac_openurl?ncid=BD09290051,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BD09290051,
 https://bookmeter.com/books/21652269,4297138891,LATEX美文書作成入門,"奥村,晴彦,1951- 黒木,裕介,1982-",技術評論社,202312,No,Yes,,https://opac.dl.itc.u-tokyo.ac.jp/opac/opac_openurl?ncid=BD04793011,
