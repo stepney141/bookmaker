@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import { makeBook } from "../testing/books";
 import { sourceBooksContract } from "../testing/sourceBooksContract";
 
-import { hasCompleteCachedBiblio, shouldFetchBibliographicData, shouldFetchLibraryHoldings } from "./cachePolicy";
+import {
+  hasCompleteCachedBiblio,
+  shouldCheckNdlDigital,
+  shouldFetchBibliographicData,
+  shouldFetchLibraryHoldings
+} from "./cachePolicy";
+
+import type { NdlDigitalAccess } from "../domain/book";
+import type { ASIN, ISBN10 } from "../domain/isbn";
 
 describe("hasCompleteCachedBiblio", () => {
   it("accepts a fully populated cached book", () => {
@@ -48,5 +56,28 @@ describe("shouldFetchLibraryHoldings", () => {
 
   it("fetches holdings for uncached books", () => {
     expect(shouldFetchLibraryHoldings(makeBook("https://bookmeter.com/books/1"), false, new Set())).toBe(true);
+  });
+});
+
+describe("shouldCheckNdlDigital", () => {
+  const cases: { isbn: string; access: NdlDigitalAccess; refetch: boolean; expected: boolean }[] = [
+    { isbn: "4120021211", access: "", refetch: false, expected: true },
+    { isbn: "4120021211", access: "soshin", refetch: false, expected: false },
+    { isbn: "4065259797", access: "none", refetch: false, expected: false },
+    { isbn: "4065259797", access: "none", refetch: true, expected: true },
+    { isbn: "B01N6EEG4O", access: "", refetch: false, expected: false },
+    { isbn: "B01N6EEG4O", access: "", refetch: true, expected: false },
+    { isbn: "", access: "", refetch: false, expected: false },
+    { isbn: "", access: "", refetch: true, expected: false }
+  ];
+
+  it.each(cases)("checks '$isbn' with access '$access' and refetch=$refetch: $expected", (testCase) => {
+    const { isbn, access, refetch, expected } = testCase;
+    const book = makeBook("https://bookmeter.com/books/1", {
+      isbn_or_asin: isbn as ISBN10 | ASIN,
+      ndl_digital_access: access
+    });
+
+    expect(shouldCheckNdlDigital(book, refetch)).toBe(expected);
   });
 });

@@ -12,7 +12,9 @@
     "exist_in_sophia",
     "exist_in_utokyo",
     "sophia_mathlib_opac",
-    "description"
+    "description",
+    "ndl_digital_access",
+    "ndl_digital_url"
   ],
   "sampleRow": {
     "bookmeter_url": "https://bookmeter.com/books/1000001",
@@ -26,7 +28,9 @@
     "exist_in_sophia": "Yes",
     "exist_in_utokyo": "No",
     "sophia_mathlib_opac": "",
-    "description": "契約検証用の説明文です。"
+    "description": "契約検証用の説明文です。",
+    "ndl_digital_access": "soshin",
+    "ndl_digital_url": "https://dl.ndl.go.jp/pid/13176988"
   },
   "placeholderTitles": ["Not_found_in_OpenBD", "Not_found_in_ISBNdb", "Not_found_in_NDL", "Not_found_in_GoogleBooks"]
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { catalogNumber, libraryLabel, listLabel, stampLabel } from "@/utils/book-labels";
+import { catalogNumber, libraryLabel, listLabel, ndlDigitalLabel, stampLabel } from "@/utils/book-labels";
 
 import { OpacLinks } from "./opac-links";
 
@@ -95,6 +95,10 @@ export function BookDetailDialog(input: {
           <div className="catalog-record__row">
             <dt>所蔵</dt>
             <dd>{libraryLabel(input.book)}</dd>
+          </div>
+          <div className="catalog-record__row">
+            <dt>デジコレ</dt>
+            <dd>{ndlDigitalLabel(input.book)}</dd>
           </div>
           {input.book.isbnOrAsin ? (
             <div className="catalog-record__row">

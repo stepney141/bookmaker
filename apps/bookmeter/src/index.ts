@@ -10,6 +10,7 @@ import { config } from "dotenv";
 
 import { describeExecutionPlan, needsBrowser, parseCliArgs, resolveExecutionPlan } from "./application/executionMode";
 import {
+  checkNdlDigitalPhase,
   collectLatestBookList,
   crawlDescriptionPhase,
   exportCsvPhase,
@@ -95,6 +96,7 @@ export async function main(option: MainFuncOption): Promise<boolean> {
       new Set(cachedBooksByUrl.keys())
     );
     await crawlDescriptionPhase(executionPlan, enrichedBookList, prevBookList, repo, browser);
+    await checkNdlDigitalPhase(executionPlan, enrichedBookList, http);
 
     const hasPersisted = persistPhase(executionPlan, enrichedBookList, repo);
     await exportCsvPhase(executionPlan, csvPath, enrichedBookList, repo, hasPersisted);
@@ -124,6 +126,7 @@ export async function main(option: MainFuncOption): Promise<boolean> {
  * tsx bookmeter/src/index.ts sync wish --refetch
  * tsx bookmeter/src/index.ts sync wish --refetch biblio holdings
  * tsx bookmeter/src/index.ts enrich wish --refetch description
+ * tsx bookmeter/src/index.ts enrich wish --refetch digital
  * tsx bookmeter/src/index.ts sync wish --user-id 42
  */
 (async () => {

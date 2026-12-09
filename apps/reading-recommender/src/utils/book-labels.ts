@@ -1,4 +1,12 @@
-import type { SearchResult } from "@/types/api";
+import type { NdlDigitalAccess, SearchResult, SourceBook } from "@/types/api";
+
+const NDL_DIGITAL_LABELS: Record<NdlDigitalAccess, string> = {
+  internet: "ネット公開",
+  soshin: "個人送信",
+  kannai: "館内限定",
+  none: "収録なし",
+  unknown: "未確認"
+};
 
 export function listLabel(book: { readonly inStacked: boolean; readonly inWish: boolean }): string {
   if (book.inStacked && book.inWish) {
@@ -40,4 +48,8 @@ export function libraryLabel(book: {
     return "東大にも上智にもない";
   }
   return "所蔵確認中";
+}
+
+export function ndlDigitalLabel(book: Pick<SourceBook, "ndlDigitalAccess">): string {
+  return NDL_DIGITAL_LABELS[book.ndlDigitalAccess];
 }

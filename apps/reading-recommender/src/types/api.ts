@@ -2,6 +2,8 @@ export type BookListKind = "wish" | "stacked";
 
 export type LibraryAvailability = "available" | "unavailable" | "unknown";
 
+export type NdlDigitalAccess = "internet" | "soshin" | "kannai" | "none" | "unknown";
+
 export type SearchLibraryFilter = "utokyo" | "sophia" | "neither";
 
 export type SearchFilters = {
@@ -29,6 +31,8 @@ export type SourceBook = {
   readonly utokyoLibraryStatus: LibraryAvailability;
   readonly sophiaOpacUrl: string;
   readonly utokyoOpacUrl: string;
+  readonly ndlDigitalAccess: NdlDigitalAccess;
+  readonly ndlDigitalUrl: string;
   readonly wishRowid: number | null;
   readonly stackedRowid: number | null;
   readonly remoteRank: number;

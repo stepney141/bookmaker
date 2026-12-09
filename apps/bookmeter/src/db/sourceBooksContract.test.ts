@@ -53,8 +53,9 @@ describe("source books writer contract", () => {
     expect(repo.save(toBookList([sourceBooksContract.sampleRow]), table).ok).toBe(true);
 
     const columns = db.all<{ name: string }>(sql`PRAGMA table_info(${sql.identifier(table)})`);
-    expect(new Set(columns.map((column) => column.name))).toEqual(new Set(sourceBooksContract.columns));
+    expect(columns.map((column) => column.name)).toEqual(sourceBooksContract.columns);
     expect(db.all(sql`SELECT * FROM ${sql.identifier(table)}`)).toEqual([sourceBooksContract.sampleRow]);
+    expect([...unwrap(repo.load(table)).values()]).toEqual([sourceBooksContract.sampleRow]);
   });
 
   it("matches the shared placeholders to titles produced by the four bibliographic fetchers", async () => {

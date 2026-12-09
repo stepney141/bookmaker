@@ -35,6 +35,8 @@ function createContentHash(book: SourceBook): string {
     book.utokyoLibraryStatus,
     book.sophiaOpacUrl,
     book.utokyoOpacUrl,
+    book.ndlDigitalAccess,
+    book.ndlDigitalUrl,
     book.remoteRank,
     book.remoteRankSource
   ]);
@@ -84,6 +86,8 @@ function upsertSnapshot(db: Database.Database, book: BookSnapshot): void {
       utokyo_library_status,
       sophia_opac_url,
       utokyo_opac_url,
+      ndl_digital_access,
+      ndl_digital_url,
       wish_rowid,
       stacked_rowid,
       remote_rank,
@@ -93,7 +97,7 @@ function upsertSnapshot(db: Database.Database, book: BookSnapshot): void {
       last_seen_at,
       last_scan_run_id
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(bookmeter_url) DO UPDATE SET
       isbn_or_asin = excluded.isbn_or_asin,
       book_title = excluded.book_title,
@@ -107,6 +111,8 @@ function upsertSnapshot(db: Database.Database, book: BookSnapshot): void {
       utokyo_library_status = excluded.utokyo_library_status,
       sophia_opac_url = excluded.sophia_opac_url,
       utokyo_opac_url = excluded.utokyo_opac_url,
+      ndl_digital_access = excluded.ndl_digital_access,
+      ndl_digital_url = excluded.ndl_digital_url,
       wish_rowid = excluded.wish_rowid,
       stacked_rowid = excluded.stacked_rowid,
       remote_rank = excluded.remote_rank,
@@ -128,6 +134,8 @@ function upsertSnapshot(db: Database.Database, book: BookSnapshot): void {
     book.utokyoLibraryStatus,
     book.sophiaOpacUrl,
     book.utokyoOpacUrl,
+    book.ndlDigitalAccess,
+    book.ndlDigitalUrl,
     book.wishRowid,
     book.stackedRowid,
     book.remoteRank,

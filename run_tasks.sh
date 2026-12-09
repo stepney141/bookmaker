@@ -48,6 +48,7 @@ readonly -a GENERATED_PATHS=(
   "apps/bookmeter/csv/in_Sophia_but_not_in_UTokyo.csv"
   "apps/bookmeter/csv/in_UTokyo_but_not_in_Sophia.csv"
   "apps/bookmeter/csv/not_in_Sophia_and_UTokyo.csv"
+  "apps/bookmeter/csv/in_NDL_digital.csv"
 )
 
 DISCORD_MENTION_STRING=""

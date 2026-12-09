@@ -17,6 +17,7 @@ import type { AxiosInstance, AxiosRequestConfig } from "axios";
 export type HttpClientOptions = {
   headers?: Record<string, string>;
   responseType?: string;
+  timeoutMs?: number;
 };
 
 export type HttpClientStatusOptions = HttpClientOptions & {
@@ -48,30 +49,25 @@ export function createAxiosHttpClient(): HttpClient {
   const instance: AxiosInstance = axios.create();
 
   return {
-    async get<T>(url: string, options?: { headers?: Record<string, string>; responseType?: string }): Promise<T> {
-      const config: AxiosRequestConfig = {
-        url,
-        method: "get",
-        responseType: (options?.responseType as AxiosRequestConfig["responseType"]) ?? "json",
-        headers: options?.headers
-      };
-      const response = await instance(config);
-      return response.data as T;
-    },
-
-    async getWithStatus<T>(
-      url: string,
-      options?: {
-        headers?: Record<string, string>;
-        responseType?: string;
-        validateStatus?: (status: number) => boolean;
-      }
-    ): Promise<{ data: T; status: number }> {
+    async get<T>(url: string, options?: HttpClientOptions): Promise<T> {
       const config: AxiosRequestConfig = {
         url,
         method: "get",
         responseType: (options?.responseType as AxiosRequestConfig["responseType"]) ?? "json",
         headers: options?.headers,
+        timeout: options?.timeoutMs
+      };
+      const response = await instance(config);
+      return response.data as T;
+    },
+
+    async getWithStatus<T>(url: string, options?: HttpClientStatusOptions): Promise<{ data: T; status: number }> {
+      const config: AxiosRequestConfig = {
+        url,
+        method: "get",
+        responseType: (options?.responseType as AxiosRequestConfig["responseType"]) ?? "json",
+        headers: options?.headers,
+        timeout: options?.timeoutMs,
         validateStatus: options?.validateStatus
       };
       const response = await instance(config);

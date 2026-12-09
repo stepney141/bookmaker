@@ -1,4 +1,4 @@
-import type { SearchFilters, SearchResult } from "../../types/api";
+import type { NdlDigitalAccess, SearchFilters, SearchResult } from "../../types/api";
 import type Database from "better-sqlite3";
 
 type SearchRow = {
@@ -20,6 +20,8 @@ type SnapshotRow = {
   readonly utokyo_library_status: "available" | "unavailable" | "unknown";
   readonly sophia_opac_url: string;
   readonly utokyo_opac_url: string;
+  readonly ndl_digital_access: NdlDigitalAccess;
+  readonly ndl_digital_url: string;
   readonly wish_rowid: number | null;
   readonly stacked_rowid: number | null;
   readonly remote_rank: number;
@@ -174,6 +176,8 @@ function rowToSearchResult(input: {
     utokyoLibraryStatus: input.row.utokyo_library_status,
     sophiaOpacUrl: input.row.sophia_opac_url,
     utokyoOpacUrl: input.row.utokyo_opac_url,
+    ndlDigitalAccess: input.row.ndl_digital_access,
+    ndlDigitalUrl: input.row.ndl_digital_url,
     wishRowid: input.row.wish_rowid,
     stackedRowid: input.row.stacked_rowid,
     remoteRank: input.row.remote_rank,

@@ -1,3 +1,4 @@
+import { NDL_DIGITAL_ACCESS_LEVELS } from "../domain/book";
 import { exportFile } from "../libs/utils";
 
 import type { Book, BookList } from "../domain/book";
@@ -10,7 +11,9 @@ type ReportColumn =
   | "published_date"
   | "sophia_opac"
   | "utokyo_opac"
-  | "sophia_mathlib_opac";
+  | "sophia_mathlib_opac"
+  | "ndl_digital_access"
+  | "ndl_digital_url";
 
 type ReportDefinition = {
   fileName: string;
@@ -71,6 +74,11 @@ const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
     fileName: "./csv/not_in_Sophia_and_UTokyo.csv",
     columns: BASE_COLUMNS,
     include: (book) => book.exist_in_sophia === "No" && book.exist_in_utokyo === "No"
+  },
+  {
+    fileName: "./csv/in_NDL_digital.csv",
+    columns: [...BASE_COLUMNS, "ndl_digital_access", "ndl_digital_url"],
+    include: (book) => NDL_DIGITAL_ACCESS_LEVELS.some((access) => access === book.ndl_digital_access)
   }
 ];
 

@@ -11,6 +11,7 @@
   --stamp: #b23a2e; /* rubber-stamp red — the one bold accent */
   --utokyo: #1d64ab;
   --sophia: #7d002d;
+  --ndl: #246648;
   --bookmeter: #4d7c1f;
 
   /* z-index scale */
@@ -101,9 +102,14 @@ button:disabled {
   --brand: var(--sophia);
 }
 
+.button-link--ndl {
+  --brand: var(--ndl);
+}
+
 .button-link--bookmeter,
 .button-link--utokyo,
-.button-link--sophia {
+.button-link--sophia,
+.button-link--ndl {
   border: 2px solid var(--brand);
   border-bottom-width: 3px;
   color: color-mix(in srgb, var(--brand) 88%, var(--ink));
@@ -113,7 +119,8 @@ button:disabled {
 
 .button-link--bookmeter:hover,
 .button-link--utokyo:hover,
-.button-link--sophia:hover {
+.button-link--sophia:hover,
+.button-link--ndl:hover {
   color: var(--card);
   background: var(--brand);
 }

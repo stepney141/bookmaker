@@ -31,7 +31,9 @@ export const CSV_EXPORT_COLUMNS = {
     "exist_in_utokyo",
     "sophia_opac",
     "utokyo_opac",
-    "sophia_mathlib_opac"
+    "sophia_mathlib_opac",
+    "ndl_digital_access",
+    "ndl_digital_url"
   ],
   stacked: ["bookmeter_url", "isbn_or_asin", "book_title", "author", "publisher", "published_date"]
 } as const;

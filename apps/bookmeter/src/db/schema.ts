@@ -5,6 +5,8 @@
 
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import type { NdlDigitalAccess } from "../domain/book";
+
 const bookColumns = {
   bookmeter_url: text("bookmeter_url").primaryKey(),
   isbn_or_asin: text("isbn_or_asin"),
@@ -17,7 +19,9 @@ const bookColumns = {
   exist_in_sophia: text("exist_in_sophia"),
   exist_in_utokyo: text("exist_in_utokyo"),
   sophia_mathlib_opac: text("sophia_mathlib_opac"),
-  description: text("description")
+  description: text("description"),
+  ndl_digital_access: text("ndl_digital_access").$type<NdlDigitalAccess>(),
+  ndl_digital_url: text("ndl_digital_url")
 };
 
 export const wishTable = sqliteTable("wish", bookColumns);

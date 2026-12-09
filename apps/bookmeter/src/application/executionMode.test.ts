@@ -20,6 +20,7 @@ describe("resolveExecutionPlan", () => {
         compare: true,
         fetchBiblio: true,
         crawlDescriptions: true,
+        checkNdlDigital: true,
         persist: true,
         exportCsv: true,
         uploadDb: true
@@ -32,6 +33,7 @@ describe("resolveExecutionPlan", () => {
         compare: false,
         fetchBiblio: false,
         crawlDescriptions: false,
+        checkNdlDigital: false,
         persist: false,
         exportCsv: false,
         uploadDb: false
@@ -44,6 +46,7 @@ describe("resolveExecutionPlan", () => {
         compare: false,
         fetchBiblio: false,
         crawlDescriptions: false,
+        checkNdlDigital: false,
         persist: true,
         exportCsv: true,
         uploadDb: true
@@ -56,6 +59,7 @@ describe("resolveExecutionPlan", () => {
         compare: false,
         fetchBiblio: true,
         crawlDescriptions: true,
+        checkNdlDigital: true,
         persist: true,
         exportCsv: true,
         uploadDb: true
@@ -137,7 +141,7 @@ describe("parseCliArgs", () => {
     ).toEqual({
       type: "run",
       option: {
-        refetch: ["biblio", "holdings", "description"],
+        refetch: ["biblio", "holdings", "description", "digital"],
         ignoreDiff: true,
         target: "wish",
         userId: "42",
@@ -157,7 +161,7 @@ describe("parseCliArgs", () => {
     expect(result.err.context.detail).toMatch(/refetch/);
   });
 
-  it.each([{ services: ["biblio"] }, { services: ["biblio", "holdings"] }])(
+  it.each([{ services: ["biblio"] }, { services: ["biblio", "holdings"] }, { services: ["digital"] }])(
     "parses selected refetch services $services",
     ({ services }) => {
       const result = unwrapOk(parseCliArgs(["node", "bookmeter", "sync", "wish", "--refetch", ...services]));
@@ -188,7 +192,7 @@ describe("parseCliArgs", () => {
     }
 
     expect(unwrapOk(resolveExecutionPlan(parsed.option)).refetch).toEqual(
-      new Set(["biblio", "holdings", "description"])
+      new Set(["biblio", "holdings", "description", "digital"])
     );
   });
 

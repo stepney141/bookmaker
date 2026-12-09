@@ -3,6 +3,8 @@
  * fetchers/index.ts から分離し、ユニットテストしやすくする。
  */
 
+import { isIsbn10 } from "../domain/isbn";
+
 import type { Book } from "../domain/book";
 
 const BIBLIO_FIELDS = ["book_title", "author", "publisher", "published_date"] as const;
@@ -31,4 +33,8 @@ export function shouldFetchLibraryHoldings(book: Book, refetch: boolean, cachedB
   }
 
   return cachedBookUrls.has(book.bookmeter_url) !== true;
+}
+
+export function shouldCheckNdlDigital(book: Book, refetch: boolean): boolean {
+  return isIsbn10(book.isbn_or_asin) && (refetch || book.ndl_digital_access === "");
 }

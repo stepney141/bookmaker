@@ -7,20 +7,23 @@ import { CSV_EXPORT_COLUMNS } from "../db/constants";
 import { buildCsvFileName, getPrevBookList } from "../db/dataLoader";
 import { isBookListDifferent } from "../domain/book";
 import { fetchBiblioInfo } from "../fetchers";
-import { formatErrorForLog } from "../fetchers/errors";
-import { exportFile } from "../libs/utils";
+import { shouldCheckNdlDigital } from "../fetchers/cachePolicy";
+import { formatErrorForLog, logFetcherError, logFetcherResultError } from "../fetchers/errors";
+import { fetchNdlDigital } from "../fetchers/ndlDigital";
+import { exportFile, sleep } from "../libs/utils";
 import {
   buildExistingDescriptionMap,
   canFetchKinokuniyaDescription,
   fetchKinokuniyaDescription
 } from "../scrapers/kinokuniya";
 
+import { hasDownstreamPhase } from "./executionMode";
 import { exportLibraryCsvReports } from "./libraryCsvReports";
 
 import type { ExecutionPlan } from "./executionMode";
 import type { BookRepository } from "../db/bookRepository";
 import type { RemoteUploader } from "../db/remoteUploader";
-import type { Book, BookList } from "../domain/book";
+import type { BookList } from "../domain/book";
 import type { HttpClient } from "../fetchers/httpClient";
 import type { FetcherCredentials } from "../fetchers/types";
 import type { Bookmaker } from "../scrapers/bookmaker";
@@ -115,13 +118,7 @@ export function shouldRunDownstreamPhases(
   prevBookList: BookList | null,
   latestBookList: BookList
 ): boolean {
-  if (
-    plan.phases.fetchBiblio !== true &&
-    plan.phases.crawlDescriptions !== true &&
-    plan.phases.persist !== true &&
-    plan.phases.exportCsv !== true &&
-    plan.phases.uploadDb !== true
-  ) {
+  if (!hasDownstreamPhase(plan)) {
     console.log("No downstream phases are enabled. The pipeline will stop after scraping.");
     return false;
   }
@@ -133,6 +130,11 @@ export function shouldRunDownstreamPhases(
 
   if (plan.refetch.size > 0 || plan.ignoreDiff) {
     console.log("Downstream phases will run regardless of comparison results (--refetch / --ignore-diff).");
+    return true;
+  }
+
+  if (plan.phases.checkNdlDigital && latestBookList.values().some((book) => shouldCheckNdlDigital(book, false))) {
+    console.log("Downstream phases will run because some ISBNs have not been checked in NDL Digital.");
     return true;
   }
 
@@ -230,6 +232,80 @@ export async function crawlDescriptionPhase(
   }
 }
 
+const NDL_DIGITAL_CHECK_LIMIT = 300;
+const NDL_DIGITAL_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 60_000, 60_000];
+
+// ISBN でデジコレの収録状況を直列に調べ、判定できた本だけを更新する。
+export async function checkNdlDigitalPhase(
+  plan: ExecutionPlan,
+  latestBookList: BookList,
+  http: Pick<HttpClient, "getSafe">,
+  wait: (ms: number) => Promise<void> = sleep
+): Promise<void> {
+  if (!plan.phases.checkNdlDigital) {
+    return;
+  }
+
+  const refetch = plan.refetch.has("digital");
+  const books = [...latestBookList.values().filter((book) => shouldCheckNdlDigital(book, refetch))];
+  let found = 0;
+  let notFound = 0;
+  let communicationErrors = 0;
+  let unexpectedResponses = 0;
+  let attempted = 0;
+
+  for (const book of books) {
+    if (!refetch && attempted === NDL_DIGITAL_CHECK_LIMIT) {
+      break;
+    }
+    attempted++;
+
+    try {
+      if (attempted > 1) {
+        await wait(1_000);
+      }
+
+      let result = await fetchNdlDigital(book, http);
+      for (const delay of NDL_DIGITAL_RETRY_DELAYS_MS) {
+        if (result.ok || result.err.context.type !== "apiError" || result.err.context.status !== 429) {
+          break;
+        }
+        await wait(delay);
+        result = await fetchNdlDigital(book, http);
+      }
+
+      if (!result.ok) {
+        const { context } = result.err;
+        logFetcherResultError(result.err, book.bookmeter_url);
+        if (context.type === "unexpectedResponse") {
+          unexpectedResponses++;
+        } else {
+          communicationErrors++;
+        }
+        if (context.type === "apiError" && context.status === 429) {
+          break;
+        }
+        continue;
+      }
+
+      const { access, url } = result.value;
+      latestBookList.set(book.bookmeter_url, { ...book, ndl_digital_access: access, ndl_digital_url: url });
+      if (access === "none") {
+        notFound++;
+      } else {
+        found++;
+      }
+    } catch (error) {
+      communicationErrors++;
+      logFetcherError(error, "NDL", book.bookmeter_url);
+    }
+  }
+
+  console.log(
+    `NDL Digital: 収録あり ${found}、収録なし ${notFound}、通信の失敗 ${communicationErrors}、想定外の応答 ${unexpectedResponses}、未着手 ${books.length - attempted}`
+  );
+}
+
 // 最新の蔵書一覧をSQLiteに保存する。
 export function persistPhase(
   plan: ExecutionPlan,
@@ -275,34 +351,20 @@ export async function exportCsvPhase(
     }
 
     console.error("Error exporting CSV:", exportResult.err);
-    console.log("Falling back to direct CSV export (using all columns except description)");
+    console.log("Falling back to direct CSV export");
   } else {
     console.log("Exporting CSV directly from the in-memory book list");
   }
 
   try {
-    // CSV直接出力用に説明文を除いたデータへ整形する
-    const buildCsvFallbackPayload = (bookList: BookList): Omit<Book, "description">[] => {
-      return Array.from(bookList.values()).map((book) => {
-        return {
-          bookmeter_url: book.bookmeter_url,
-          isbn_or_asin: book.isbn_or_asin,
-          book_title: book.book_title,
-          author: book.author,
-          publisher: book.publisher,
-          published_date: book.published_date,
-          sophia_opac: book.sophia_opac,
-          utokyo_opac: book.utokyo_opac,
-          exist_in_sophia: book.exist_in_sophia,
-          exist_in_utokyo: book.exist_in_utokyo,
-          sophia_mathlib_opac: book.sophia_mathlib_opac
-        };
-      });
-    };
+    const columns = CSV_EXPORT_COLUMNS[plan.target];
+    const payload = Array.from(latestBookList.values(), (book) =>
+      Object.fromEntries(columns.map((column) => [column, book[column]]))
+    );
 
     await exportFile({
       fileName: csvPath,
-      payload: buildCsvFallbackPayload(latestBookList),
+      payload,
       targetType: "csv",
       mode: "overwrite"
     });

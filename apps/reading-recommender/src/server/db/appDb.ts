@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "../settings";
 
 import { APP_DB_MIGRATIONS } from "./migrations";
 
-import type { AppSettings, BookSnapshot, SourceBook } from "../../types/api";
+import type { AppSettings, BookSnapshot, NdlDigitalAccess, SourceBook } from "../../types/api";
 
 export type AppDb = {
   readonly db: Database.Database;
@@ -25,6 +25,8 @@ type BookSnapshotRow = {
   readonly utokyo_library_status: "available" | "unavailable" | "unknown";
   readonly sophia_opac_url: string;
   readonly utokyo_opac_url: string;
+  readonly ndl_digital_access: NdlDigitalAccess;
+  readonly ndl_digital_url: string;
   readonly wish_rowid: number | null;
   readonly stacked_rowid: number | null;
   readonly remote_rank: number;
@@ -47,7 +49,9 @@ const BOOK_SNAPSHOT_LIBRARY_COLUMNS = [
   { name: "sophia_library_status", definition: "TEXT NOT NULL DEFAULT 'unknown'" },
   { name: "utokyo_library_status", definition: "TEXT NOT NULL DEFAULT 'unknown'" },
   { name: "sophia_opac_url", definition: "TEXT NOT NULL DEFAULT ''" },
-  { name: "utokyo_opac_url", definition: "TEXT NOT NULL DEFAULT ''" }
+  { name: "utokyo_opac_url", definition: "TEXT NOT NULL DEFAULT ''" },
+  { name: "ndl_digital_access", definition: "TEXT NOT NULL DEFAULT 'unknown'" },
+  { name: "ndl_digital_url", definition: "TEXT NOT NULL DEFAULT ''" }
 ] as const;
 
 function nowIso(): string {
@@ -80,6 +84,8 @@ function rowToSnapshot(row: BookSnapshotRow): BookSnapshot {
     utokyoLibraryStatus: row.utokyo_library_status,
     sophiaOpacUrl: row.sophia_opac_url,
     utokyoOpacUrl: row.utokyo_opac_url,
+    ndlDigitalAccess: row.ndl_digital_access,
+    ndlDigitalUrl: row.ndl_digital_url,
     wishRowid: row.wish_rowid,
     stackedRowid: row.stacked_rowid,
     remoteRank: row.remote_rank,

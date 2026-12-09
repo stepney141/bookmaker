@@ -26,6 +26,8 @@ export const APP_DB_MIGRATIONS: readonly string[] = [
     utokyo_library_status TEXT NOT NULL DEFAULT 'unknown',
     sophia_opac_url TEXT NOT NULL DEFAULT '',
     utokyo_opac_url TEXT NOT NULL DEFAULT '',
+    ndl_digital_access TEXT NOT NULL DEFAULT 'unknown',
+    ndl_digital_url TEXT NOT NULL DEFAULT '',
     wish_rowid INTEGER,
     stacked_rowid INTEGER,
     remote_rank INTEGER NOT NULL,

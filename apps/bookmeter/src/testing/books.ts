@@ -14,6 +14,8 @@ export const makeBook = (bookmeterUrl: string, overrides: Partial<Book> = {}): B
   exist_in_utokyo: "No",
   sophia_mathlib_opac: "",
   description: "",
+  ndl_digital_access: "",
+  ndl_digital_url: "",
   ...overrides
 });
 

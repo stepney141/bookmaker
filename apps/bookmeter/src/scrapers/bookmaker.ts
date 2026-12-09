@@ -159,7 +159,9 @@ export class Bookmaker {
       sophia_opac: "",
       utokyo_opac: "",
       sophia_mathlib_opac: "",
-      description: ""
+      description: "",
+      ndl_digital_access: "",
+      ndl_digital_url: ""
     };
   }
 
@@ -197,7 +199,9 @@ export class Bookmaker {
               sophia_opac: "",
               utokyo_opac: "",
               sophia_mathlib_opac: "",
-              description: ""
+              description: "",
+              ndl_digital_access: "",
+              ndl_digital_url: ""
             }),
             bookmeter_url: bkmt,
             isbn_or_asin: amzn

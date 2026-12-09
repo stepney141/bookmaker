@@ -3,7 +3,7 @@
  * 同期 API（better-sqlite3）で DB 操作を行い、ファイル I/O のみ非同期。
  */
 
-import { eq, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 
 import { Err, Ok } from "../libs/lib";
 import { exportFile } from "../libs/utils";
@@ -12,7 +12,8 @@ import { DbError } from "./errors";
 import { wishTable, stackedTable } from "./schema";
 
 import type { DbClient } from "./client";
-import type { Book, BookList } from "../domain/book";
+import type { BookRow } from "./schema";
+import type { Book, BookList, NdlDigitalAccess } from "../domain/book";
 import type { ASIN, ISBN10 } from "../domain/isbn";
 import type { Result } from "../libs/lib";
 
@@ -32,24 +33,26 @@ function getTable(tableName: "wish" | "stacked"): typeof wishTable | typeof stac
   return tableName === "wish" ? wishTable : stackedTable;
 }
 
-function rowToBook(row: Record<string, unknown>): Book {
+function rowToBook(row: BookRow): Book {
   return {
-    bookmeter_url: (row.bookmeter_url as string) ?? "",
+    bookmeter_url: row.bookmeter_url ?? "",
     isbn_or_asin: (row.isbn_or_asin as ISBN10 | ASIN) ?? ("" as ISBN10),
-    book_title: (row.book_title as string) ?? "",
-    author: (row.author as string) ?? "",
-    publisher: (row.publisher as string) ?? "",
-    published_date: (row.published_date as string) ?? "",
-    sophia_opac: (row.sophia_opac as string) ?? "",
-    utokyo_opac: (row.utokyo_opac as string) ?? "",
+    book_title: row.book_title ?? "",
+    author: row.author ?? "",
+    publisher: row.publisher ?? "",
+    published_date: row.published_date ?? "",
+    sophia_opac: row.sophia_opac ?? "",
+    utokyo_opac: row.utokyo_opac ?? "",
     exist_in_sophia: (row.exist_in_sophia as "Yes" | "No") ?? "No",
     exist_in_utokyo: (row.exist_in_utokyo as "Yes" | "No") ?? "No",
-    sophia_mathlib_opac: (row.sophia_mathlib_opac as string) ?? "",
-    description: (row.description as string) ?? ""
+    sophia_mathlib_opac: row.sophia_mathlib_opac ?? "",
+    description: row.description ?? "",
+    ndl_digital_access: row.ndl_digital_access ?? "",
+    ndl_digital_url: row.ndl_digital_url ?? ""
   };
 }
 
-function selectAllRowsOrdered(db: DbClient, table: typeof wishTable | typeof stackedTable): Record<string, unknown>[] {
+function selectAllRowsOrdered(db: DbClient, table: typeof wishTable | typeof stackedTable): BookRow[] {
   return db
     .select()
     .from(table)
@@ -70,6 +73,8 @@ type PersistedBookRow = {
   exist_in_utokyo: string;
   sophia_mathlib_opac: string;
   description: string | null;
+  ndl_digital_access: NdlDigitalAccess;
+  ndl_digital_url: string;
 };
 
 function describeSqliteValueType(value: unknown): string {
@@ -99,7 +104,9 @@ function buildPersistedBookRow(
     exist_in_sophia: book.exist_in_sophia,
     exist_in_utokyo: book.exist_in_utokyo,
     sophia_mathlib_opac: book.sophia_mathlib_opac,
-    description
+    description,
+    ndl_digital_access: book.ndl_digital_access,
+    ndl_digital_url: book.ndl_digital_url
   } satisfies Record<string, unknown>;
 
   for (const [fieldName, value] of Object.entries(row)) {
@@ -119,7 +126,33 @@ function buildPersistedBookRow(
   return row;
 }
 
+function initializeBookTables(db: DbClient): void {
+  const columns = Object.values(getTableColumns(wishTable)).map((column) => ({
+    name: column.name,
+    definition: sql`${sql.identifier(column.name)} ${sql.raw(column.getSQLType())}${column.primary ? sql` PRIMARY KEY` : sql``}`
+  }));
+  const definitions = sql.join(
+    columns.map((column) => column.definition),
+    sql`, `
+  );
+
+  for (const table of [wishTable, stackedTable]) {
+    db.run(sql`CREATE TABLE IF NOT EXISTS ${table} (${definitions})`);
+
+    const existingColumns = new Set(
+      db.all<{ name: string }>(sql`PRAGMA table_info(${table})`).map((row) => row.name.toLowerCase())
+    );
+    for (const column of columns) {
+      if (!existingColumns.has(column.name.toLowerCase())) {
+        db.run(sql`ALTER TABLE ${table} ADD COLUMN ${column.definition}`);
+      }
+    }
+  }
+}
+
 export function createDrizzleBookRepository(db: DbClient): BookRepository {
+  initializeBookTables(db);
+
   return {
     load(tableName) {
       try {
@@ -143,22 +176,6 @@ export function createDrizzleBookRepository(db: DbClient): BookRepository {
         const table = getTable(tableName);
 
         console.log(`Synchronizing book list with database table: ${tableName}`);
-
-        // テーブルが存在しない場合は作成（Drizzle のマイグレーション未使用時のフォールバック）
-        db.run(sql`CREATE TABLE IF NOT EXISTS ${table} (
-        bookmeter_url TEXT PRIMARY KEY,
-        isbn_or_asin TEXT,
-        book_title TEXT,
-        author TEXT,
-        publisher TEXT,
-        published_date TEXT,
-        sophia_opac TEXT,
-        utokyo_opac TEXT,
-        exist_in_sophia TEXT,
-        exist_in_utokyo TEXT,
-        sophia_mathlib_opac TEXT,
-        description TEXT
-      )`);
 
         // 既存の description を保持するために先に取得
         const existingRows = db
@@ -229,7 +246,7 @@ export function createDrizzleBookRepository(db: DbClient): BookRepository {
         const table = getTable(tableName);
         console.log(`Exporting columns [${columns.join(", ")}] from table ${tableName} to CSV file ${csvPath}`);
 
-        const allRows = selectAllRowsOrdered(db, table);
+        const allRows: Record<string, unknown>[] = selectAllRowsOrdered(db, table);
 
         // 指定カラムだけを抽出
         const dataToExport = allRows.map((row) => {

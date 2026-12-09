@@ -15,6 +15,11 @@ export type CiniiTargetOrgs = (typeof CINII_TARGET_TAGS)[number];
 export type ExistIn = `exist_in_${CiniiTargetOrgs}`;
 export type OpacLink = `${Lowercase<CiniiTargetOrgs>}_opac`;
 
+/** デジコレの公開範囲を広い順に並べる。 */
+export const NDL_DIGITAL_ACCESS_LEVELS = ["internet", "soshin", "kannai"] as const;
+
+export type NdlDigitalAccess = (typeof NDL_DIGITAL_ACCESS_LEVELS)[number] | "none" | "";
+
 export type Book = {
   bookmeter_url: string;
   isbn_or_asin: ISBN10 | ASIN;
@@ -29,6 +34,8 @@ export type Book = {
 } & {
   sophia_mathlib_opac: string;
   description: string;
+  ndl_digital_access: NdlDigitalAccess;
+  ndl_digital_url: string;
 };
 
 export type BookList = Map<string, Book>;
@@ -47,7 +54,9 @@ export const makeEmptyBook = (isbn: ISBN10): Book => {
     sophia_opac: "",
     utokyo_opac: "",
     sophia_mathlib_opac: "",
-    description: ""
+    description: "",
+    ndl_digital_access: "",
+    ndl_digital_url: ""
   };
 };
 

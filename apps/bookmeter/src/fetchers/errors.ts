@@ -11,6 +11,7 @@ export type FetcherErrorContext =
   | { type: "notFound"; source: FetcherSource }
   | { type: "apiError"; source: FetcherSource; status?: number }
   | { type: "networkError"; source: FetcherSource; status?: number }
+  | { type: "unexpectedResponse"; source: FetcherSource; detail: string }
   | { type: "invalidIsbn" };
 
 const formatStatusCode = (status?: number): string => {
@@ -24,6 +25,8 @@ const toFetcherErrorMessage = (context: FetcherErrorContext): string => {
     case "apiError":
     case "networkError":
       return `Fetcher error [${context.type}] from ${context.source}${formatStatusCode(context.status)}`;
+    case "unexpectedResponse":
+      return `Fetcher error [${context.type}] from ${context.source}: ${context.detail}`;
     case "invalidIsbn":
       return "Fetcher error [invalidIsbn]";
   }
@@ -147,6 +150,7 @@ export function logFetcherResultError(error: FetcherError, context?: string): vo
       logFetcherError(error, "Validation", context);
       break;
     case "notFound":
+    case "unexpectedResponse":
       logFetcherError(error, error.context.source, context);
       break;
     case "apiError":

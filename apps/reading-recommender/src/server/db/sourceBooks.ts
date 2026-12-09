@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 
-import type { BookListKind, LibraryAvailability, SourceBook, SourceOrderRow } from "../../types/api";
+import type { BookListKind, LibraryAvailability, NdlDigitalAccess, SourceBook, SourceOrderRow } from "../../types/api";
 
 type SourceRow = {
   readonly source_rowid: number;
@@ -15,6 +15,8 @@ type SourceRow = {
   readonly utokyo_opac: string | null;
   readonly exist_in_sophia: string | null;
   readonly exist_in_utokyo: string | null;
+  readonly ndl_digital_access: string | null;
+  readonly ndl_digital_url: string | null;
 };
 
 export type SourceBooksRepository = {
@@ -39,6 +41,21 @@ function normalizeLibraryAvailability(value: string | null): LibraryAvailability
     return "unavailable";
   }
   return "unknown";
+}
+
+function normalizeNdlDigitalAccess(value: string | null): NdlDigitalAccess {
+  switch (value) {
+    case "internet":
+    case "soshin":
+    case "kannai":
+    case "none":
+      return value;
+    case "":
+    case null:
+      return "unknown";
+    default:
+      throw new Error(`Invalid ndl_digital_access in source DB: ${JSON.stringify(value)}`);
+  }
 }
 
 function mergeLibraryAvailability(existing: LibraryAvailability, incoming: LibraryAvailability): LibraryAvailability {
@@ -68,6 +85,8 @@ function rowToPartialBook(row: SourceRow, listKind: BookListKind): SourceBook {
     utokyoLibraryStatus: normalizeLibraryAvailability(row.exist_in_utokyo),
     sophiaOpacUrl: normalizeText(row.sophia_opac),
     utokyoOpacUrl: normalizeText(row.utokyo_opac),
+    ndlDigitalAccess: normalizeNdlDigitalAccess(row.ndl_digital_access),
+    ndlDigitalUrl: normalizeText(row.ndl_digital_url),
     wishRowid: listKind === "wish" ? rowid : null,
     stackedRowid: listKind === "stacked" ? rowid : null,
     remoteRank: rowid,
@@ -82,6 +101,7 @@ function mergeBooks(existing: SourceBook, incoming: SourceBook): SourceBook {
   const remoteRankSource = inStacked ? "stacked" : "wish";
   const remoteRank =
     remoteRankSource === "stacked" ? (stackedRowid ?? incoming.remoteRank) : (wishRowid ?? incoming.remoteRank);
+  const ndlDigitalBook = existing.ndlDigitalAccess === "unknown" ? incoming : existing;
 
   return {
     ...existing,
@@ -97,6 +117,8 @@ function mergeBooks(existing: SourceBook, incoming: SourceBook): SourceBook {
     utokyoLibraryStatus: mergeLibraryAvailability(existing.utokyoLibraryStatus, incoming.utokyoLibraryStatus),
     sophiaOpacUrl: existing.sophiaOpacUrl || incoming.sophiaOpacUrl,
     utokyoOpacUrl: existing.utokyoOpacUrl || incoming.utokyoOpacUrl,
+    ndlDigitalAccess: ndlDigitalBook.ndlDigitalAccess,
+    ndlDigitalUrl: ndlDigitalBook.ndlDigitalUrl,
     wishRowid,
     stackedRowid,
     remoteRank,
@@ -119,7 +141,9 @@ function selectRows(db: Database.Database, tableName: BookListKind): readonly So
         sophia_opac,
         utokyo_opac,
         exist_in_Sophia AS exist_in_sophia,
-        exist_in_UTokyo AS exist_in_utokyo
+        exist_in_UTokyo AS exist_in_utokyo,
+        ndl_digital_access,
+        ndl_digital_url
       FROM ${tableName}
       ORDER BY rowid ASC`
     )

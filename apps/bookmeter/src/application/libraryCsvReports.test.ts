@@ -88,6 +88,14 @@ describe("buildLibraryCsvReports", () => {
       fileName: "./csv/not_in_Sophia_and_UTokyo.csv",
       columns: bibliographicColumns,
       rows: [neitherRow]
+    },
+    {
+      fileName: "./csv/in_NDL_digital.csv",
+      columns: [...bibliographicColumns, "ndl_digital_access", "ndl_digital_url"],
+      rows: [
+        { ...sophiaOnlyRow, ndl_digital_access: "soshin", ndl_digital_url: "https://dl.ndl.go.jp/pid/13176988" },
+        { ...bothRow, ndl_digital_access: "internet", ndl_digital_url: "https://dl.ndl.go.jp/pid/12000000" }
+      ]
     }
   ])("selects the specified rows and columns for $fileName", (expectedReport) => {
     const reports = buildLibraryCsvReports(
@@ -99,7 +107,9 @@ describe("buildLibraryCsvReports", () => {
           exist_in_sophia: "Yes",
           exist_in_utokyo: "No",
           sophia_opac: "https://sophia.example/only",
-          sophia_mathlib_opac: "https://sophia.example/mathlib/only"
+          sophia_mathlib_opac: "https://sophia.example/mathlib/only",
+          ndl_digital_access: "soshin",
+          ndl_digital_url: "https://dl.ndl.go.jp/pid/13176988"
         }),
         makeBook("utokyo-only", {
           author: "UTokyo author",
@@ -107,7 +117,8 @@ describe("buildLibraryCsvReports", () => {
           published_date: "2022-02-02",
           exist_in_sophia: "No",
           exist_in_utokyo: "Yes",
-          utokyo_opac: "https://utokyo.example/only"
+          utokyo_opac: "https://utokyo.example/only",
+          ndl_digital_access: "none"
         }),
         makeBook("both", {
           author: "Both author",
@@ -117,7 +128,9 @@ describe("buildLibraryCsvReports", () => {
           exist_in_utokyo: "Yes",
           sophia_opac: "https://sophia.example/both",
           utokyo_opac: "https://utokyo.example/both",
-          sophia_mathlib_opac: "https://sophia.example/mathlib/both"
+          sophia_mathlib_opac: "https://sophia.example/mathlib/both",
+          ndl_digital_access: "internet",
+          ndl_digital_url: "https://dl.ndl.go.jp/pid/12000000"
         }),
         makeBook("neither", {
           author: "Neither author",
@@ -130,6 +143,22 @@ describe("buildLibraryCsvReports", () => {
     );
 
     expect(reports.find((report) => report.fileName === expectedReport.fileName)).toEqual(expectedReport);
+  });
+
+  it("includes books available only on-site in the NDL Digital report", () => {
+    const reports = buildLibraryCsvReports(
+      toBookList([
+        makeBook("on-site", { ndl_digital_access: "kannai", ndl_digital_url: "https://dl.ndl.go.jp/pid/13201587" })
+      ])
+    );
+
+    expect(reports.find((report) => report.fileName === "./csv/in_NDL_digital.csv")?.rows).toMatchObject([
+      {
+        book_title: "title:on-site",
+        ndl_digital_access: "kannai",
+        ndl_digital_url: "https://dl.ndl.go.jp/pid/13201587"
+      }
+    ]);
   });
 
   it.each(sourceBooksContract.placeholderTitles)(
@@ -169,7 +198,8 @@ describe("buildLibraryCsvReports", () => {
         "./csv/in_UTokyo.csv": [placeholderTitle, "title:utokyo-only-valid", placeholderTitle, "title:both-valid"],
         "./csv/in_Sophia_but_not_in_UTokyo.csv": [placeholderTitle, "title:sophia-only-valid"],
         "./csv/in_UTokyo_but_not_in_Sophia.csv": [placeholderTitle, "title:utokyo-only-valid"],
-        "./csv/not_in_Sophia_and_UTokyo.csv": [placeholderTitle, "title:neither-valid"]
+        "./csv/not_in_Sophia_and_UTokyo.csv": [placeholderTitle, "title:neither-valid"],
+        "./csv/in_NDL_digital.csv": []
       });
     }
   );

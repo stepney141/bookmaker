@@ -27,6 +27,8 @@ function bookInList(input: BookInput, list: BookListKind): SourceBook {
     utokyoLibraryStatus: "unknown",
     sophiaOpacUrl: "",
     utokyoOpacUrl: "",
+    ndlDigitalAccess: "unknown",
+    ndlDigitalUrl: "",
     ...input,
     inWish: list === "wish",
     inStacked: list === "stacked",

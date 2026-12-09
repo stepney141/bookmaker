@@ -92,6 +92,8 @@ describe("source sync", () => {
         utokyoLibraryStatus: "unavailable",
         sophiaOpacUrl: "https://sophia.example/opac/1",
         utokyoOpacUrl: "",
+        ndlDigitalAccess: "soshin",
+        ndlDigitalUrl: "https://dl.ndl.go.jp/pid/13176988",
         wishRowid: 1,
         stackedRowid: null,
         remoteRank: 1,
@@ -99,6 +101,53 @@ describe("source sync", () => {
       }
     ]);
   });
+
+  it.each(["", null])("maps an unchecked digital collection value of %j to unknown", (access) => {
+    const { sourceRepository } = openTestSourceDb({
+      wish: [
+        { bookmeter_url: "wish-1", book_title: "Unchecked book", ndl_digital_access: access, ndl_digital_url: "" }
+      ],
+      stacked: []
+    });
+
+    expect(sourceRepository.loadCurrentBooks()).toMatchObject([{ ndlDigitalAccess: "unknown", ndlDigitalUrl: "" }]);
+  });
+
+  it.each(["unknown", "restricted", "soshin "])(
+    "rejects an invalid shared digital collection value of %j",
+    (access) => {
+      const { sourceRepository } = openTestSourceDb({
+        wish: [{ bookmeter_url: "wish-1", book_title: "Invalid access book", ndl_digital_access: access }],
+        stacked: []
+      });
+
+      expect(() => sourceRepository.loadCurrentBooks()).toThrow();
+    }
+  );
+
+  it.each([
+    { wishAccess: "", wishUrl: "", expectedAccess: "internet", expectedUrl: "https://dl.ndl.go.jp/pid/2" },
+    {
+      wishAccess: "kannai",
+      wishUrl: "https://dl.ndl.go.jp/pid/1",
+      expectedAccess: "kannai",
+      expectedUrl: "https://dl.ndl.go.jp/pid/1"
+    },
+    { wishAccess: "none", wishUrl: "", expectedAccess: "none", expectedUrl: "" }
+  ])(
+    "selects the matched access and URL together when the wish status is $wishAccess",
+    ({ wishAccess, wishUrl, expectedAccess, expectedUrl }) => {
+      const book = { bookmeter_url: "shared-1", book_title: "Shared book" };
+      const { sourceRepository } = openTestSourceDb({
+        wish: [{ ...book, ndl_digital_access: wishAccess, ndl_digital_url: wishUrl }],
+        stacked: [{ ...book, ndl_digital_access: "internet", ndl_digital_url: "https://dl.ndl.go.jp/pid/2" }]
+      });
+
+      expect(sourceRepository.loadCurrentBooks()).toMatchObject([
+        { ndlDigitalAccess: expectedAccess, ndlDigitalUrl: expectedUrl }
+      ]);
+    }
+  );
 
   it("syncs the list union and uses the stacked rank for a book on both lists", () => {
     const { sourcePath, sourceRepository } = openTestSourceDb({
@@ -242,6 +291,42 @@ describe("source sync", () => {
         title: "改訂された本",
         lastScanRunId: 2
       }
+    ]);
+  });
+
+  it("persists digital collection results and updates the snapshot when either field changes", () => {
+    const appDb = openTestAppDb();
+    const { sourcePath, sourceRepository } = openTestSourceDb({ wish: [sourceBooksContract.sampleRow], stacked: [] });
+    const sync = (): void => {
+      syncSourceBooksIfChanged({
+        db: appDb.db,
+        booksDbPath: sourcePath,
+        sourceBooks: sourceRepository.loadCurrentBooks()
+      });
+    };
+
+    sync();
+    expect(getCurrentSnapshots(appDb.db)).toMatchObject([
+      { ndlDigitalAccess: "soshin", ndlDigitalUrl: "https://dl.ndl.go.jp/pid/13176988" }
+    ]);
+
+    const writer = new Database(sourcePath, { fileMustExist: true });
+    onTestFinished(() => {
+      writer.close();
+    });
+    const bookmeterUrl = sourceBooksContract.sampleRow.bookmeter_url;
+    writer.prepare("UPDATE wish SET ndl_digital_access = ? WHERE bookmeter_url = ?").run("internet", bookmeterUrl);
+    sync();
+    expect(getCurrentSnapshots(appDb.db)).toMatchObject([
+      { ndlDigitalAccess: "internet", ndlDigitalUrl: "https://dl.ndl.go.jp/pid/13176988" }
+    ]);
+
+    writer
+      .prepare("UPDATE wish SET ndl_digital_url = ? WHERE bookmeter_url = ?")
+      .run("https://dl.ndl.go.jp/pid/2", bookmeterUrl);
+    sync();
+    expect(getCurrentSnapshots(appDb.db)).toMatchObject([
+      { ndlDigitalAccess: "internet", ndlDigitalUrl: "https://dl.ndl.go.jp/pid/2" }
     ]);
   });
 });

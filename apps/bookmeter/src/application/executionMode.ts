@@ -16,13 +16,14 @@ export const DEFAULT_BOOKMETER_USER_ID = "1003258";
 export const BOOKMETER_TARGETS = ["wish", "stacked"] as const;
 export type BookmeterTarget = (typeof BOOKMETER_TARGETS)[number];
 
-export const REFETCH_SERVICES = ["biblio", "holdings", "description"] as const;
+export const REFETCH_SERVICES = ["biblio", "holdings", "description", "digital"] as const;
 export type RefetchService = (typeof REFETCH_SERVICES)[number];
 
 export const EXECUTION_PHASES = [
   "compare",
   "fetchBiblio",
   "crawlDescriptions",
+  "checkNdlDigital",
   "persist",
   "exportCsv",
   "uploadDb"
@@ -115,7 +116,14 @@ export class ExecutionModeError extends BaseError {
 const NO_PHASES = createPhaseState([]);
 const SYNC_PHASES = createPhaseState(EXECUTION_PHASES);
 const EXPORT_PHASES = ["persist", "exportCsv", "uploadDb"] as const;
-const ENRICH_PHASES = ["fetchBiblio", "crawlDescriptions", "persist", "exportCsv", "uploadDb"] as const;
+const ENRICH_PHASES = [
+  "fetchBiblio",
+  "crawlDescriptions",
+  "checkNdlDigital",
+  "persist",
+  "exportCsv",
+  "uploadDb"
+] as const;
 
 function createPhaseState(enabledPhases: readonly ExecutionPhase[]): ExecutionPhaseState {
   const enabled = new Set(enabledPhases);
@@ -124,6 +132,7 @@ function createPhaseState(enabledPhases: readonly ExecutionPhase[]): ExecutionPh
     compare: enabled.has("compare"),
     fetchBiblio: enabled.has("fetchBiblio"),
     crawlDescriptions: enabled.has("crawlDescriptions"),
+    checkNdlDigital: enabled.has("checkNdlDigital"),
     persist: enabled.has("persist"),
     exportCsv: enabled.has("exportCsv"),
     uploadDb: enabled.has("uploadDb")
@@ -229,7 +238,7 @@ function configureRefetchOption<T>(parser: Argv<T>): Argv<T> {
   return parser.option("refetch", {
     type: "array",
     choices: REFETCH_SERVICES,
-    description: "Ignore cached data for selected services. Omit services to refetch all of them."
+    description: "Ignore cached data for selected services. With no service names, refetch all (including NDL Digital)."
   });
 }
 
@@ -359,11 +368,11 @@ export function parseCliArgs(argv: string[]): Result<ParsedCliCommand, Execution
     )
     .command(
       "enrich <target>",
-      "Load the local snapshot, fill missing metadata and descriptions, then persist and export CSV",
+      "Load the local snapshot, fill missing metadata and descriptions, check NDL Digital, then persist and export CSV",
       (command) =>
         configureRefetchOption(configureUserIdOption(configureTargetPositional(command))).example(
-          "$0 enrich wish --refetch",
-          "Refetch metadata and descriptions for every book in the local wish snapshot"
+          "$0 enrich wish --refetch digital",
+          "Recheck NDL Digital availability for every ISBN in the local wish snapshot"
         ),
       (args) => {
         captureOption("enrich", args);
@@ -434,6 +443,7 @@ export function hasDownstreamPhase(plan: ExecutionPlan): boolean {
   return (
     plan.phases.fetchBiblio ||
     plan.phases.crawlDescriptions ||
+    plan.phases.checkNdlDigital ||
     plan.phases.persist ||
     plan.phases.exportCsv ||
     plan.phases.uploadDb

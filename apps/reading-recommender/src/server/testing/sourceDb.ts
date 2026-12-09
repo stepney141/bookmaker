@@ -18,6 +18,8 @@ export type SourceBookRow = {
   readonly exist_in_utokyo?: string | null;
   readonly sophia_mathlib_opac?: string | null;
   readonly description?: string | null;
+  readonly ndl_digital_access?: string | null;
+  readonly ndl_digital_url?: string | null;
 };
 
 export type SourceBookLists = Readonly<Record<BookListKind, readonly SourceBookRow[]>>;
@@ -43,6 +45,8 @@ function writeBook(db: Database.Database, table: BookListKind, book: SourceBookR
     exist_in_utokyo: null,
     sophia_mathlib_opac: null,
     description: null,
+    ndl_digital_access: null,
+    ndl_digital_url: null,
     ...book
   };
   const { columns } = sourceBooksContract;

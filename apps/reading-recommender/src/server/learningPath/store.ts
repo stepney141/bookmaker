@@ -29,7 +29,17 @@ export function findLearningPath(db: Database.Database, id: string): LearningPat
   }
 
   const content = JSON.parse(row.learning_path_json) as LearningPathContent;
-  return { ...content, id, createdAt: row.created_at };
+  // Routes saved before the digital collection fields were introduced lack both keys.
+  const stages: LearningPath["stages"] = content.stages.map((stage) => ({
+    ...stage,
+    books: stage.books.map((book) =>
+      !Object.hasOwn(book, "ndlDigitalAccess") && !Object.hasOwn(book, "ndlDigitalUrl")
+        ? { ...book, ndlDigitalAccess: "unknown", ndlDigitalUrl: "" }
+        : book
+    )
+  }));
+
+  return { ...content, stages, id, createdAt: row.created_at };
 }
 
 export function listLearningPaths(db: Database.Database): readonly LearningPathSummary[] {
