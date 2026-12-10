@@ -6,9 +6,12 @@ export type NdlDigitalAccess = "internet" | "soshin" | "kannai" | "none" | "unkn
 
 export type SearchLibraryFilter = "utokyo" | "sophia" | "neither";
 
+export type SearchNdlDigitalFilter = "home" | "onsite";
+
 export type SearchFilters = {
   readonly lists: readonly BookListKind[];
   readonly libraries: readonly SearchLibraryFilter[];
+  readonly ndlDigital: readonly SearchNdlDigitalFilter[];
 };
 
 export type RemoteOrderAgeDirection = "larger_is_older" | "larger_is_newer" | "disabled";

@@ -225,12 +225,14 @@ function selectFtsRows(db: Database.Database, analysis: QueryAnalysis, limit: nu
 }
 
 function matchesFilters(row: SnapshotRow, filters: SearchFilters | undefined): boolean {
+  if (!filters) {
+    return true;
+  }
+
   const listMatches =
-    !filters ||
     filters.lists.length === 0 ||
     filters.lists.some((list) => (list === "wish" ? row.in_wish === 1 : row.in_stacked === 1));
   const libraryMatches =
-    !filters ||
     filters.libraries.length === 0 ||
     filters.libraries.some((library) => {
       if (library === "utokyo") {
@@ -242,7 +244,17 @@ function matchesFilters(row: SnapshotRow, filters: SearchFilters | undefined): b
       return row.utokyo_library_status === "unavailable" && row.sophia_library_status === "unavailable";
     });
 
-  return listMatches && libraryMatches;
+  return (
+    listMatches &&
+    libraryMatches &&
+    (filters.ndlDigital.length === 0 ||
+      filters.ndlDigital.some((value) => {
+        if (value === "home") {
+          return row.ndl_digital_access === "internet" || row.ndl_digital_access === "soshin";
+        }
+        return row.ndl_digital_access === "kannai";
+      }))
+  );
 }
 
 function selectCurrentRows(
@@ -328,13 +340,18 @@ export function searchBooks(input: {
   readonly filters?: SearchFilters;
   readonly semantic?: SemanticSearchInput;
 }): readonly SearchResult[] {
+  const { db, filters, limit } = input;
   const analysis = analyzeQuery(input.query);
+  const hasSearchTerms = analysis.terms.length > 0;
 
-  if (analysis.normalized.length === 0 || analysis.terms.length === 0) {
+  if (
+    !hasSearchTerms &&
+    (!filters || (filters.lists.length === 0 && filters.libraries.length === 0 && filters.ndlDigital.length === 0))
+  ) {
     return [];
   }
 
-  const currentScanRun = input.db.prepare("SELECT id FROM scan_run ORDER BY id DESC LIMIT 1").get() as
+  const currentScanRun = db.prepare("SELECT id FROM scan_run ORDER BY id DESC LIMIT 1").get() as
     | { readonly id: number }
     | undefined;
 
@@ -342,8 +359,16 @@ export function searchBooks(input: {
     return [];
   }
 
-  const ftsScores = selectFtsRows(input.db, analysis, input.limit * 5);
-  const rows = selectCurrentRows(input.db, currentScanRun.id, input.filters);
+  const rows = selectCurrentRows(db, currentScanRun.id, filters);
+
+  if (!hasSearchTerms) {
+    return rows
+      .toSorted((a, b) => b.in_stacked - a.in_stacked || a.remote_rank - b.remote_rank)
+      .slice(0, limit)
+      .map((row, index) => rowToSearchResult({ row, rank: index + 1, score: 0, reasons: [], analysis }));
+  }
+
+  const ftsScores = selectFtsRows(db, analysis, limit * 5);
 
   return rows
     .flatMap((row) => {
@@ -356,7 +381,7 @@ export function searchBooks(input: {
       return ranked ? [ranked] : [];
     })
     .toSorted((a, b) => b.score - a.score || a.row.remote_rank - b.row.remote_rank)
-    .slice(0, input.limit)
+    .slice(0, limit)
     .map((ranked, index) =>
       rowToSearchResult({
         row: ranked.row,

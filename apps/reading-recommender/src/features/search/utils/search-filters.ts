@@ -1,6 +1,10 @@
-import type { BookListKind, SearchFilters, SearchLibraryFilter } from "@/types/api";
+import type { BookListKind, SearchFilters, SearchLibraryFilter, SearchNdlDigitalFilter } from "@/types/api";
 
-export const EMPTY_SEARCH_FILTERS: SearchFilters = { lists: [], libraries: [] };
+export const EMPTY_SEARCH_FILTERS: SearchFilters = { lists: [], libraries: [], ndlDigital: [] };
+
+export function hasActiveSearchFilters(filters: SearchFilters): boolean {
+  return filters.lists.length > 0 || filters.libraries.length > 0 || filters.ndlDigital.length > 0;
+}
 
 export function toggleListFilter(filters: SearchFilters, value: BookListKind): SearchFilters {
   return {
@@ -23,5 +27,14 @@ export function toggleLibraryFilter(filters: SearchFilters, value: SearchLibrary
     libraries: currentLibraries.includes(value)
       ? currentLibraries.filter((item) => item !== value)
       : [...currentLibraries, value]
+  };
+}
+
+export function toggleNdlDigitalFilter(filters: SearchFilters, value: SearchNdlDigitalFilter): SearchFilters {
+  return {
+    ...filters,
+    ndlDigital: filters.ndlDigital.includes(value)
+      ? filters.ndlDigital.filter((item) => item !== value)
+      : [...filters.ndlDigital, value]
   };
 }

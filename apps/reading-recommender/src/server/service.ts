@@ -14,7 +14,7 @@ import {
   getLatestScheduledFor as selectLatestScheduledFor,
   hasScheduledCycle
 } from "./recommendation/store";
-import { searchBooks } from "./retrieval/search";
+import { analyzeQuery, searchBooks } from "./retrieval/search";
 
 import type { AppDb } from "./db/appDb";
 import type { EmbeddingProvider } from "./embedding/types";
@@ -292,7 +292,7 @@ export function createReadingRecommenderService(input: {
         const settings = getSettings(input.appDb.db);
         const resultLimit = limit ?? settings.searchResultCount;
 
-        if (!input.embeddingProvider) {
+        if (!input.embeddingProvider || analyzeQuery(query).terms.length === 0) {
           return searchBooks({ db: input.appDb.db, query, limit: resultLimit, filters });
         }
 

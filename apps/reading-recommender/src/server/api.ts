@@ -50,7 +50,8 @@ const searchQuerySchema = z.object({
   q: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(SEARCH_MAX_RESULTS).optional(),
   list: queryValuesSchema.pipe(z.array(z.enum(["wish", "stacked"]))),
-  library: queryValuesSchema.pipe(z.array(z.enum(["utokyo", "sophia", "neither"])))
+  library: queryValuesSchema.pipe(z.array(z.enum(["utokyo", "sophia", "neither"]))),
+  digital: queryValuesSchema.pipe(z.array(z.enum(["home", "onsite"])))
 });
 
 export async function createApiServer(service: ReadingRecommenderService): Promise<FastifyInstance> {
@@ -95,7 +96,8 @@ export async function createApiServer(service: ReadingRecommenderService): Promi
     const query = parsed.data;
     return service.search(query.q ?? "", query.limit, {
       lists: [...new Set(query.list)],
-      libraries: [...new Set(query.library)]
+      libraries: [...new Set(query.library)],
+      ndlDigital: [...new Set(query.digital)]
     });
   });
 

@@ -22,10 +22,20 @@ describe("search requests", () => {
       params: { q: "暗号", limit: "20" }
     },
     {
+      name: "no filter parameters when all filters are empty",
+      limit: undefined,
+      filters: { lists: [], libraries: [], ndlDigital: [] },
+      params: { q: "暗号" }
+    },
+    {
       name: "comma-separated search filters",
       limit: 20,
-      filters: { lists: ["wish", "stacked"] as const, libraries: ["utokyo", "sophia"] as const },
-      params: { q: "暗号", limit: "20", list: "wish,stacked", library: "utokyo,sophia" }
+      filters: {
+        lists: ["wish", "stacked"] as const,
+        libraries: ["utokyo", "sophia"] as const,
+        ndlDigital: ["home", "onsite"] as const
+      },
+      params: { q: "暗号", limit: "20", list: "wish,stacked", library: "utokyo,sophia", digital: "home,onsite" }
     }
   ])("sends $name", async ({ limit, filters, params }) => {
     const fetchMock = stubFetch();

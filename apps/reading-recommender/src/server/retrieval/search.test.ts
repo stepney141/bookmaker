@@ -6,7 +6,7 @@ import { stackedBook, wishBook } from "../testing/books";
 
 import { analyzeQuery, searchBooks } from "./search";
 
-import type { SearchFilters } from "../../types/api";
+import type { NdlDigitalAccess, SearchFilters } from "../../types/api";
 import type { AppDb } from "../db/appDb";
 
 let appDb: AppDb;
@@ -30,6 +30,7 @@ beforeAll(() => {
       author: "佐藤花子",
       description: "統計と機械学習の基礎を説明します。",
       sophiaLibraryStatus: "available",
+      ndlDigitalAccess: "internet",
       remoteRank: 2
     }),
     wishBook({
@@ -97,6 +98,40 @@ beforeAll(() => {
       title: "星の話題",
       description: "天文学 天文学 天文学",
       remoteRank: 11
+    }),
+    stackedBook({
+      bookmeterUrl: "https://bookmeter.example/photography-internet",
+      title: "写真資料 入門",
+      ndlDigitalAccess: "internet",
+      utokyoLibraryStatus: "available",
+      remoteRank: 13
+    }),
+    stackedBook({
+      bookmeterUrl: "https://bookmeter.example/photography-soshin",
+      title: "写真資料 歴史",
+      ndlDigitalAccess: "soshin",
+      utokyoLibraryStatus: "unavailable",
+      remoteRank: 12
+    }),
+    wishBook({
+      bookmeterUrl: "https://bookmeter.example/photography-kannai",
+      title: "写真資料 解説",
+      ndlDigitalAccess: "kannai",
+      utokyoLibraryStatus: "available",
+      remoteRank: 14
+    }),
+    stackedBook({
+      bookmeterUrl: "https://bookmeter.example/photography-none",
+      title: "写真資料 保存",
+      ndlDigitalAccess: "none",
+      utokyoLibraryStatus: "available",
+      remoteRank: 15
+    }),
+    wishBook({
+      bookmeterUrl: "https://bookmeter.example/photography-unknown",
+      title: "写真資料 整理",
+      ndlDigitalAccess: "unknown",
+      remoteRank: 16
     })
   ];
 
@@ -207,22 +242,22 @@ describe("searchBooks", () => {
   it.each([
     {
       query: "基礎",
-      filters: { lists: ["stacked"], libraries: [] },
+      filters: { lists: ["stacked"], libraries: [], ndlDigital: [] },
       urls: ["https://bookmeter.example/security"]
     },
     {
       query: "基礎",
-      filters: { lists: [], libraries: ["utokyo"] },
+      filters: { lists: [], libraries: ["utokyo"], ndlDigital: [] },
       urls: ["https://bookmeter.example/security"]
     },
     {
       query: "学習",
-      filters: { lists: [], libraries: ["sophia"] },
+      filters: { lists: [], libraries: ["sophia"], ndlDigital: [] },
       urls: ["https://bookmeter.example/statistics"]
     },
     {
       query: "研究",
-      filters: { lists: [], libraries: ["neither"] },
+      filters: { lists: [], libraries: ["neither"], ndlDigital: [] },
       urls: ["https://bookmeter.example/clinical"]
     }
   ] satisfies readonly {
@@ -233,6 +268,75 @@ describe("searchBooks", () => {
     const results = searchBooks({ db: appDb.db, query, limit: 5, filters });
 
     expect(results.map((result) => result.bookmeterUrl)).toEqual(urls);
+  });
+
+  it.each([
+    {
+      filters: { lists: [], libraries: [], ndlDigital: [] },
+      expectedAccess: ["internet", "soshin", "kannai", "none", "unknown"]
+    },
+    {
+      filters: { lists: [], libraries: [], ndlDigital: ["home"] },
+      expectedAccess: ["internet", "soshin"]
+    },
+    {
+      filters: { lists: [], libraries: [], ndlDigital: ["onsite"] },
+      expectedAccess: ["kannai"]
+    },
+    {
+      filters: { lists: [], libraries: [], ndlDigital: ["home", "onsite"] },
+      expectedAccess: ["internet", "soshin", "kannai"]
+    },
+    {
+      filters: { lists: [], libraries: ["utokyo"], ndlDigital: ["home"] },
+      expectedAccess: ["internet"]
+    },
+    {
+      filters: { lists: ["stacked"], libraries: ["utokyo"], ndlDigital: ["home", "onsite"] },
+      expectedAccess: ["internet"]
+    }
+  ] satisfies readonly {
+    readonly filters: SearchFilters;
+    readonly expectedAccess: readonly NdlDigitalAccess[];
+  }[])("applies the digital collection filters $filters", ({ filters, expectedAccess }) => {
+    const results = searchBooks({ db: appDb.db, query: "写真資料", limit: 10, filters });
+
+    expect(results.map((result) => result.ndlDigitalAccess).toSorted()).toEqual(expectedAccess.toSorted());
+  });
+
+  it.each([
+    {
+      limit: 10,
+      urls: [
+        "https://bookmeter.example/photography-soshin",
+        "https://bookmeter.example/photography-internet",
+        "https://bookmeter.example/statistics"
+      ]
+    },
+    { limit: 1, urls: ["https://bookmeter.example/photography-soshin"] }
+  ])("lists books readable from home without a query, up to $limit books", ({ limit, urls }) => {
+    const results = searchBooks({
+      db: appDb.db,
+      query: "",
+      limit,
+      filters: { lists: [], libraries: [], ndlDigital: ["home"] }
+    });
+
+    expect(results.map((result) => result.bookmeterUrl)).toEqual(urls);
+    expect(results.map(({ rank, score, reasons }) => ({ rank, score, reasons }))).toEqual(
+      urls.map((_, index) => ({ rank: index + 1, score: 0, reasons: [] }))
+    );
+  });
+
+  it("does not list books without a query or active filters", () => {
+    const results = searchBooks({
+      db: appDb.db,
+      query: "",
+      limit: 10,
+      filters: { lists: [], libraries: [], ndlDigital: [] }
+    });
+
+    expect(results).toEqual([]);
   });
 
   it("ranks repeated description matches ahead of a single match with a lower remote rank", () => {

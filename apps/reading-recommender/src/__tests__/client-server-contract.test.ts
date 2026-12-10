@@ -167,7 +167,7 @@ describe("client and server API contracts", () => {
   it("searches within the requested list and library", async () => {
     await connectClient(searchBooksFixture, []);
 
-    const results = await searchBooks("Topology", 10, { lists: ["stacked"], libraries: ["utokyo"] });
+    const results = await searchBooks("Topology", 10, { lists: ["stacked"], libraries: ["utokyo"], ndlDigital: [] });
 
     expect(results.map(({ bookmeterUrl }) => bookmeterUrl)).toEqual(["https://bookmeter.com/books/topology-utokyo"]);
   });
@@ -177,7 +177,8 @@ describe("client and server API contracts", () => {
 
     const results = await searchBooks("Topology", 1, {
       lists: ["wish", "stacked"],
-      libraries: ["utokyo", "sophia"]
+      libraries: ["utokyo", "sophia"],
+      ndlDigital: []
     });
 
     expect(results).toHaveLength(1);

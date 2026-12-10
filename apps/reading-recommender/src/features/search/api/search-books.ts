@@ -14,6 +14,9 @@ export function searchBooks(query: string, limit?: number, filters?: SearchFilte
   if (filters && filters.libraries.length > 0) {
     params.set("library", filters.libraries.join(","));
   }
+  if (filters && filters.ndlDigital.length > 0) {
+    params.set("digital", filters.ndlDigital.join(","));
+  }
 
   return requestJson<readonly SearchResult[]>(`/api/search?${params.toString()}`);
 }

@@ -10,13 +10,18 @@ import { openTestAppDb } from "./testing/appDb";
 import { wishBook } from "./testing/books";
 import { createSourceDb } from "./testing/sourceDb";
 
+import type { EmbeddingProvider } from "./embedding/types";
 import type { LearningPathPlanner } from "./learningPath/types";
 import type { SourceBookLists } from "./testing/sourceDb";
 import type { CurrentRecommendation, LearningPath, LearningPathPlannerInfo, SearchResult } from "../types/api";
 import type { FastifyInstance } from "fastify";
 
 async function createTestApi(
-  input: { readonly books: SourceBookLists; readonly planners?: readonly LearningPathPlanner[] },
+  input: {
+    readonly books: SourceBookLists;
+    readonly planners?: readonly LearningPathPlanner[];
+    readonly embeddingProvider?: EmbeddingProvider;
+  },
   appDb = openTestAppDb()
 ): Promise<FastifyInstance> {
   const directory = mkdtempSync(join(tmpdir(), "reading-api-test-"));
@@ -26,7 +31,8 @@ async function createTestApi(
   const service = createReadingRecommenderService({
     appDb,
     booksDbPath,
-    learningPathPlanners: input.planners
+    learningPathPlanners: input.planners,
+    embeddingProvider: input.embeddingProvider
   });
   const app = await createApiServer(service);
   onTestFinished(() => app.close());
@@ -89,11 +95,26 @@ const recommendationBooks: SourceBookLists = {
 
 const searchBooks: SourceBookLists = {
   wish: [
-    { bookmeter_url: "https://bookmeter.com/books/wish-utokyo", book_title: "暗号理論", exist_in_utokyo: "Yes" },
-    { bookmeter_url: "https://bookmeter.com/books/wish-other", book_title: "暗号技術", exist_in_utokyo: "No" }
+    {
+      bookmeter_url: "https://bookmeter.com/books/wish-utokyo",
+      book_title: "暗号理論",
+      exist_in_utokyo: "Yes",
+      ndl_digital_access: "internet"
+    },
+    {
+      bookmeter_url: "https://bookmeter.com/books/wish-other",
+      book_title: "暗号技術",
+      exist_in_utokyo: "No",
+      ndl_digital_access: "soshin"
+    }
   ],
   stacked: [
-    { bookmeter_url: "https://bookmeter.com/books/stacked-other", book_title: "暗号入門", exist_in_utokyo: "No" },
+    {
+      bookmeter_url: "https://bookmeter.com/books/stacked-other",
+      book_title: "暗号入門",
+      exist_in_utokyo: "No",
+      ndl_digital_access: "kannai"
+    },
     { bookmeter_url: "https://bookmeter.com/books/stacked-utokyo", book_title: "暗号実践", exist_in_utokyo: "Yes" }
   ]
 };
@@ -151,6 +172,26 @@ describe("search API", () => {
     {
       query: "library=utokyo",
       urls: ["https://bookmeter.com/books/wish-utokyo", "https://bookmeter.com/books/stacked-utokyo"]
+    },
+    {
+      query: "digital=home",
+      urls: ["https://bookmeter.com/books/wish-utokyo", "https://bookmeter.com/books/wish-other"]
+    },
+    {
+      query: "digital=home,onsite",
+      urls: [
+        "https://bookmeter.com/books/wish-utokyo",
+        "https://bookmeter.com/books/wish-other",
+        "https://bookmeter.com/books/stacked-other"
+      ]
+    },
+    {
+      query: "digital=home&digital=onsite,home",
+      urls: [
+        "https://bookmeter.com/books/wish-utokyo",
+        "https://bookmeter.com/books/wish-other",
+        "https://bookmeter.com/books/stacked-other"
+      ]
     }
   ])("returns only books matching $query", async ({ query, urls }) => {
     const app = await createTestApi({ books: searchBooks });
@@ -159,21 +200,46 @@ describe("search API", () => {
 
     expect(response.statusCode).toBe(200);
     const results = response.json<readonly SearchResult[]>();
-    expect(results).toHaveLength(2);
+    expect(results).toHaveLength(urls.length);
     expect(new Set(results.map((book) => book.bookmeterUrl))).toEqual(new Set(urls));
   });
 
-  it.each(["list=bogus", "library=invalid", "list=wish,bogus", "library=utokyo,invalid"])(
-    "rejects unknown filter values in %s",
+  it.each(["digital=home", "digital=home&q=%EF%BC%81"])(
+    "lists matching books without embeddings when no search terms are present in %s",
     async (query) => {
-      const app = await createTestApi({ books: searchBooks });
+      const embed = vi.fn<EmbeddingProvider["embed"]>().mockResolvedValue([]);
+      const app = await createTestApi({
+        books: searchBooks,
+        embeddingProvider: { providerId: "test", modelId: "test", dimension: 1, embed }
+      });
 
-      const response = await app.inject({ method: "GET", url: `/api/search?q=暗号&${query}` });
+      const response = await app.inject({ method: "GET", url: `/api/search?${query}` });
 
-      expect(response.statusCode).toBe(400);
-      expect(response.json()).toEqual({ error: "invalid_request" });
+      expect(response.statusCode).toBe(200);
+      const results = response.json<readonly SearchResult[]>();
+      expect(results.map((book) => book.bookmeterUrl)).toEqual([
+        "https://bookmeter.com/books/wish-utokyo",
+        "https://bookmeter.com/books/wish-other"
+      ]);
+      expect(embed).not.toHaveBeenCalled();
     }
   );
+
+  it.each([
+    "list=bogus",
+    "library=invalid",
+    "digital=bogus",
+    "list=wish,bogus",
+    "library=utokyo,invalid",
+    "digital=home,bogus"
+  ])("rejects unknown filter values in %s", async (query) => {
+    const app = await createTestApi({ books: searchBooks });
+
+    const response = await app.inject({ method: "GET", url: `/api/search?q=暗号&${query}` });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "invalid_request" });
+  });
 });
 
 describe("recommendation API", () => {

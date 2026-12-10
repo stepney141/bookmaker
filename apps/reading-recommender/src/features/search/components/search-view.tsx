@@ -7,9 +7,21 @@ import { isActivationKey } from "@/utils/is-activation-key";
 import { SEARCH_PAGE_SIZE, canLoadMoreSearchResults, nextSearchLimit } from "@/utils/search-limits";
 
 import { searchBooks } from "../api/search-books";
-import { EMPTY_SEARCH_FILTERS, toggleLibraryFilter, toggleListFilter } from "../utils/search-filters";
+import {
+  EMPTY_SEARCH_FILTERS,
+  hasActiveSearchFilters,
+  toggleLibraryFilter,
+  toggleListFilter,
+  toggleNdlDigitalFilter
+} from "../utils/search-filters";
 
-import type { BookListKind, SearchFilters, SearchLibraryFilter, SearchResult } from "@/types/api";
+import type {
+  BookListKind,
+  SearchFilters,
+  SearchLibraryFilter,
+  SearchNdlDigitalFilter,
+  SearchResult
+} from "@/types/api";
 import type { JSX } from "react";
 
 const SEARCH_LIST_FILTER_OPTIONS: readonly { readonly value: BookListKind; readonly label: string }[] = [
@@ -21,6 +33,11 @@ const SEARCH_LIBRARY_FILTER_OPTIONS: readonly { readonly value: SearchLibraryFil
   { value: "utokyo", label: "東大図書館にある" },
   { value: "sophia", label: "上智図書館にある" },
   { value: "neither", label: "東大にも上智にもない" }
+];
+
+const SEARCH_DIGITAL_FILTER_OPTIONS: readonly { readonly value: SearchNdlDigitalFilter; readonly label: string }[] = [
+  { value: "home", label: "デジコレで読める（自宅）" },
+  { value: "onsite", label: "デジコレで読める（館内限定）" }
 ];
 
 export function SearchView(): JSX.Element {
@@ -35,6 +52,16 @@ export function SearchView(): JSX.Element {
   const [searching, setSearching] = useState(false);
 
   async function loadResults(searchQuery: string, limit: number, searchFilters: SearchFilters): Promise<void> {
+    if (searchQuery.length === 0 && !hasActiveSearchFilters(searchFilters)) {
+      setRequestedLimit(limit);
+      setSearchedQuery(searchQuery);
+      setSearchedFilters(searchFilters);
+      setResults([]);
+      setSelectedResult(null);
+      setStatus("");
+      return;
+    }
+
     setSearching(true);
     setStatus("検索中です。");
     try {
@@ -51,7 +78,7 @@ export function SearchView(): JSX.Element {
   }
 
   async function submit(): Promise<void> {
-    await loadResults(query, SEARCH_PAGE_SIZE, filters);
+    await loadResults(query.trim(), SEARCH_PAGE_SIZE, filters);
   }
 
   async function loadMore(): Promise<void> {
@@ -60,10 +87,7 @@ export function SearchView(): JSX.Element {
 
   function applyFilters(nextFilters: SearchFilters): void {
     setFilters(nextFilters);
-
-    if (searchedQuery.length > 0) {
-      void loadResults(searchedQuery, SEARCH_PAGE_SIZE, nextFilters);
-    }
+    void loadResults(searchedQuery, SEARCH_PAGE_SIZE, nextFilters);
   }
 
   function handleListFilterClick(value: BookListKind): void {
@@ -72,6 +96,10 @@ export function SearchView(): JSX.Element {
 
   function handleLibraryFilterClick(value: SearchLibraryFilter): void {
     applyFilters(toggleLibraryFilter(filters, value));
+  }
+
+  function handleNdlDigitalFilterClick(value: SearchNdlDigitalFilter): void {
+    applyFilters(toggleNdlDigitalFilter(filters, value));
   }
 
   const canLoadMore = canLoadMoreSearchResults({ resultCount: results.length, currentLimit: requestedLimit });
@@ -119,6 +147,20 @@ export function SearchView(): JSX.Element {
               aria-pressed={filters.libraries.includes(option.value)}
               disabled={searching}
               onClick={() => handleLibraryFilterClick(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className="filter-group">
+          {SEARCH_DIGITAL_FILTER_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={filters.ndlDigital.includes(option.value) ? "active" : ""}
+              aria-pressed={filters.ndlDigital.includes(option.value)}
+              disabled={searching}
+              onClick={() => handleNdlDigitalFilterClick(option.value)}
             >
               {option.label}
             </button>
