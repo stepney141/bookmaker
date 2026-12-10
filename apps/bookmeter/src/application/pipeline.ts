@@ -234,6 +234,7 @@ export async function crawlDescriptionPhase(
 
 const NDL_DIGITAL_CHECK_LIMIT = 300;
 const NDL_DIGITAL_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 60_000, 60_000];
+const NDL_DIGITAL_PROGRESS_INTERVAL = 25;
 
 // ISBN でデジコレの収録状況を直列に調べ、判定できた本だけを更新する。
 export async function checkNdlDigitalPhase(
@@ -253,10 +254,16 @@ export async function checkNdlDigitalPhase(
   let communicationErrors = 0;
   let unexpectedResponses = 0;
   let attempted = 0;
+  const target = refetch ? books.length : Math.min(books.length, NDL_DIGITAL_CHECK_LIMIT);
 
   for (const book of books) {
     if (!refetch && attempted === NDL_DIGITAL_CHECK_LIMIT) {
       break;
+    }
+    if (attempted % NDL_DIGITAL_PROGRESS_INTERVAL === 0) {
+      console.log(
+        `NDL Digital 進捗: ${attempted}/${target} 冊（収録あり ${found}、収録なし ${notFound}、通信の失敗 ${communicationErrors}、想定外の応答 ${unexpectedResponses}）`
+      );
     }
     attempted++;
 
