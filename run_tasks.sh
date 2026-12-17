@@ -32,6 +32,10 @@ fi
 cd "$ROOT"
 set -a
 source "$ENV_FILE"
+if [[ -f "${HOME}/.config/infra/monitor.env" ]]; then
+  # shellcheck disable=SC1091
+  source "${HOME}/.config/infra/monitor.env"
+fi
 set +a
 
 mkdir -p "$LOG_DIR"
@@ -118,6 +122,18 @@ commit_and_push() {
   if [[ "$git_exit_status" -ne 0 ]]; then
     echo "Git commit or push failed. Log: $git_log" >&2
     notify_discord_failure "git" "$git_log" || true
+  fi
+
+  if [[ "$task_exit_status" -eq 0 && "$git_exit_status" -eq 0 ]]; then
+    local heartbeat_url=""
+    case "$MODE" in
+      daily) heartbeat_url="${HEARTBEAT_BOOKMAKER_DAILY:-}" ;;
+      weekly) heartbeat_url="${HEARTBEAT_BOOKMAKER_WEEKLY:-}" ;;
+    esac
+    if [[ -n "$heartbeat_url" ]]; then
+      curl -fsS --max-time 15 "${heartbeat_url}?status=up&msg=OK" >/dev/null \
+        || echo "Warning: failed to send bookmaker ${MODE} heartbeat" >&2
+    fi
   fi
 
   if [[ "$task_exit_status" -ne 0 ]]; then
